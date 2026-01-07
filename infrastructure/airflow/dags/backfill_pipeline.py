@@ -1,0 +1,120 @@
+"""
+AlgBlogs Backfill DAG
+Supports backfilling historical data for specific date ranges
+"""
+from datetime import datetime, timedelta
+from airflow import DAG
+from airflow.providers.databricks.operators.databricks import DatabricksSubmitRunOperator
+from airflow.operators.python import PythonOperator
+
+default_args = {
+    'owner': 'algblogs-data-team',
+    'depends_on_past': False,
+    'email_on_failure': True,
+    'email': ['data-alerts@algblogs.com'],
+    'retries': 1,
+    'retry_delay': timedelta(minutes=10),
+}
+
+dag = DAG(
+    'algblogs_backfill_pipeline',
+    default_args=default_args,
+    description='Backfill pipeline for historical data',
+    schedule_interval=None,  # Manual trigger only
+    start_date=datetime(2024, 1, 1),
+    catchup=False,
+    tags=['algblogs', 'backfill', 'adhoc'],
+)
+
+def validate_backfill_params(**context):
+    """Validate backfill parameters"""
+    conf = context['dag_run'].conf
+    
+    required_params = ['start_date', 'end_date']
+    for param in required_params:
+        if param not in conf:
+            raise ValueError(f"Missing required parameter: {param}")
+    
+    # Validate date format
+    try:
+        start = datetime.strptime(conf['start_date'], '%Y-%m-%d')
+        end = datetime.strptime(conf['end_date'], '%Y-%m-%d')
+        
+        if start > end:
+            raise ValueError("start_date must be before end_date")
+        
+        if (end - start).days > 90:
+            raise ValueError("Backfill range cannot exceed 90 days")
+            
+    except ValueError as e:
+        raise ValueError(f"Invalid date format. Use YYYY-MM-DD: {e}")
+    
+    return conf
+
+validate_params = PythonOperator(
+    task_id='validate_backfill_params',
+    python_callable=validate_backfill_params,
+    provide_context=True,
+    dag=dag,
+)
+
+# Backfill tasks
+backfill_raw_to_staged = DatabricksSubmitRunOperator(
+    task_id='backfill_raw_to_staged',
+    databricks_conn_id='databricks_default',
+    new_cluster={
+        'spark_version': '13.3.x-scala2.12',
+        'node_type_id': 'i3.xlarge',
+        'num_workers': 4,
+    },
+    notebook_task={
+        'notebook_path': '/Repos/AlgBlogs/pipelines/raw_to_staged/main',
+        'base_parameters': {
+            'start_date': "{{ dag_run.conf.get('start_date') }}",
+            'end_date': "{{ dag_run.conf.get('end_date') }}",
+            'mode': 'backfill',
+        },
+    },
+    dag=dag,
+)
+
+backfill_enrichment = DatabricksSubmitRunOperator(
+    task_id='backfill_enrichment',
+    databricks_conn_id='databricks_default',
+    new_cluster={
+        'spark_version': '13.3.x-scala2.12',
+        'node_type_id': 'i3.xlarge',
+        'num_workers': 4,
+    },
+    notebook_task={
+        'notebook_path': '/Repos/AlgBlogs/pipelines/enrichment/main',
+        'base_parameters': {
+            'start_date': "{{ dag_run.conf.get('start_date') }}",
+            'end_date': "{{ dag_run.conf.get('end_date') }}",
+            'mode': 'backfill',
+        },
+    },
+    dag=dag,
+)
+
+backfill_curated = DatabricksSubmitRunOperator(
+    task_id='backfill_curated',
+    databricks_conn_id='databricks_default',
+    new_cluster={
+        'spark_version': '13.3.x-scala2.12',
+        'node_type_id': 'i3.xlarge',
+        'num_workers': 4,
+    },
+    notebook_task={
+        'notebook_path': '/Repos/AlgBlogs/pipelines/curated/backfill_all',
+        'base_parameters': {
+            'start_date': "{{ dag_run.conf.get('start_date') }}",
+            'end_date': "{{ dag_run.conf.get('end_date') }}",
+            'mode': 'backfill',
+        },
+    },
+    dag=dag,
+)
+
+# Dependencies
+validate_params >> backfill_raw_to_staged >> backfill_enrichment >> backfill_curated
