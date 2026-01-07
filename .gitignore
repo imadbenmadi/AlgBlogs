@@ -93,7 +93,10 @@ temp/
 data/
 *.parquet
 *.csv
-*.json
+# Allow JSON config files
+!data_quality/**/*.json
+!schemas/**/*.json
+!infrastructure/**/*.json
 
 # Node modules (if dashboard added)
 node_modules/
