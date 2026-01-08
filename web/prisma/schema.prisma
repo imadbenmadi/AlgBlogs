@@ -1,0 +1,232 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  username      String    @unique
+  displayName   String?
+  passwordHash  String?
+  avatarUrl     String?
+  bio           String?
+  wilayaId      Int?
+  interests     String[]
+  role          Role      @default(USER)
+  isVerified    Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  posts         Post[]
+  comments      Comment[]
+  votes         Vote[]
+  reports       Report[]
+  bookmarks     Bookmark[]
+  notifications Notification[]
+  sessions      Session[]
+  accounts      Account[]
+  moderationActions ModerationAction[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  
+  @@unique([identifier, token])
+}
+
+model Post {
+  id           String    @id @default(cuid())
+  title        String
+  body         String
+  excerpt      String?
+  coverImage   String?
+  authorId     String
+  wilayaId     Int?
+  topicIds     String[]
+  language     String?
+  viewCount    Int       @default(0)
+  upvoteCount  Int       @default(0)
+  commentCount Int       @default(0)
+  isPublished  Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  
+  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments    Comment[]
+  votes       Vote[]
+  reports     Report[]
+  bookmarks   Bookmark[]
+  views       View[]
+}
+
+model Comment {
+  id          String    @id @default(cuid())
+  body        String
+  postId      String
+  authorId    String
+  parentId    String?
+  upvoteCount Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[] @relation("CommentReplies")
+  votes     Vote[]
+  reports   Report[]
+}
+
+model Vote {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String?
+  commentId String?
+  value     Int      // 1 or -1
+  createdAt DateTime @default(now())
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment   Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, postId])
+  @@unique([userId, commentId])
+}
+
+model View {
+  id        String   @id @default(cuid())
+  userId    String?
+  postId    String
+  createdAt DateTime @default(now())
+  
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model Report {
+  id        String       @id @default(cuid())
+  userId    String
+  postId    String?
+  commentId String?
+  reason    String
+  status    ReportStatus @default(PENDING)
+  createdAt DateTime     @default(now())
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment   Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, postId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ManualEvent {
+  id        String   @id @default(cuid())
+  eventType String
+  title     String
+  startTime DateTime
+  endTime   DateTime
+  wilayaId  Int?
+  keywords  String[]
+  priority  Int      @default(0)
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PipelineRun {
+  id           String    @id @default(cuid())
+  pipelineName String
+  startTime    DateTime
+  endTime      DateTime?
+  status       String
+  rowsIn       Int       @default(0)
+  rowsOut      Int       @default(0)
+  dqPassed     Boolean?
+  dqReportPath String?
+  logs         String?
+  createdAt    DateTime  @default(now())
+}
+
+model ModerationAction {
+  id          String   @id @default(cuid())
+  contentType String
+  contentId   String
+  action      String
+  reason      String?
+  moderatorId String
+  createdAt   DateTime @default(now())
+  
+  moderator User @relation(fields: [moderatorId], references: [id], onDelete: Cascade)
+}
+
+enum Role {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
