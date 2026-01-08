@@ -30,6 +30,7 @@ RAW (Bronze)          STAGED (Silver)        CURATED (Gold)
 
 ### Technology Stack
 
+**Backend:**
 -   **Cloud Provider**: AWS (S3, Glue, IAM)
 -   **Processing**: Apache Spark on Databricks
 -   **Table Format**: Apache Iceberg with Glue Catalog
@@ -38,6 +39,16 @@ RAW (Bronze)          STAGED (Silver)        CURATED (Gold)
 -   **ML/AI**: Transformers, PyTorch
 -   **Data Quality**: Great Expectations
 -   **IaC**: Terraform
+
+**Frontend:**
+-   **Framework**: Next.js 14+ with App Router
+-   **Language**: TypeScript
+-   **Styling**: Tailwind CSS v4
+-   **UI Components**: shadcn/ui
+-   **Data Fetching**: TanStack Query
+-   **State Management**: Zustand
+-   **Charts**: Recharts (admin dashboard)
+-   **Forms**: React Hook Form + Zod
 
 ## Repository Structure
 
@@ -62,7 +73,18 @@ AlgBlogs/
 ├── api/                    # REST API
 │   ├── main.py            # FastAPI application
 │   └── requirements.txt   # Python dependencies
-├── admin_dashboard/        # Admin dashboard (planned)
+├── web/                    # User Website (Next.js)
+│   ├── app/               # Next.js app directory
+│   ├── components/        # React components
+│   └── lib/               # Utilities and API client
+├── admin-dashboard/        # Admin Dashboard (Next.js)
+│   ├── app/               # Next.js app directory
+│   ├── components/        # React components
+│   └── lib/               # Utilities and API client
+├── shared/                 # Shared code
+│   ├── types/             # TypeScript type definitions
+│   ├── utils/             # Shared utilities
+│   └── data/              # Static data (wilayas)
 └── docs/                   # Documentation
     ├── architecture.md    # Architecture documentation
     ├── runbook.md        # Operational runbook
@@ -162,6 +184,42 @@ pip install -r requirements.txt
 uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 
+### 6. Start User Website
+
+```bash
+# Navigate to web directory
+cd web
+
+# Install dependencies
+npm install
+
+# Copy environment file
+cp .env.example .env.local
+
+# Start development server
+npm run dev
+
+# User website: http://localhost:3000
+```
+
+### 7. Start Admin Dashboard
+
+```bash
+# Navigate to admin dashboard directory
+cd admin-dashboard
+
+# Install dependencies
+npm install
+
+# Copy environment file
+cp .env.example .env.local
+
+# Start development server (on different port)
+npm run dev -- --port 3001
+
+# Admin dashboard: http://localhost:3001
+```
+
 ## Data Pipeline Flow
 
 ### Daily Batch Pipeline (Runs at 2 AM)
@@ -214,6 +272,63 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 -   `GET /admin/moderation/queue` - Moderation queue
 
 **API Documentation**: http://localhost:8000/docs
+
+## Frontend Applications
+
+### User Website (`/web`)
+
+Modern, responsive web application for AlgBlogs users.
+
+**Features:**
+- Personalized feed with infinite scroll
+- Trending topics and posts
+- Content discovery
+- User profiles and settings
+- Authentication (login/register)
+- SEO optimized with sitemap and robots.txt
+
+**Tech Stack:**
+- Next.js 14+ with App Router
+- TypeScript
+- Tailwind CSS + shadcn/ui
+- TanStack Query for data fetching
+- Responsive design (mobile-first)
+
+**Pages:**
+- `/` - Home feed
+- `/trending` - Trending topics
+- `/explore` - Discover content
+- `/login` - Sign in
+- `/register` - Create account
+
+See [web/README.md](web/README.md) for detailed setup instructions.
+
+### Admin Dashboard (`/admin-dashboard`)
+
+Control panel for platform administrators.
+
+**Features:**
+- Pipeline management and monitoring
+- Manual events creation and management
+- Content moderation queue
+- Analytics dashboards (planned)
+- Data quality monitoring (planned)
+- User management (planned)
+
+**Tech Stack:**
+- Next.js 14+ with App Router
+- TypeScript
+- Tailwind CSS + shadcn/ui
+- TanStack Query + TanStack Table
+- Recharts for data visualization
+
+**Pages:**
+- `/` - Dashboard overview
+- `/pipelines` - Pipeline management
+- `/events` - Manual events
+- `/moderation` - Moderation queue
+
+See [admin-dashboard/README.md](admin-dashboard/README.md) for detailed setup instructions.
 
 ## Data Quality
 
@@ -353,13 +468,16 @@ See [docs/runbook.md](docs/runbook.md) for detailed troubleshooting.
 -   [x] Core pipelines
 -   [x] Data quality framework
 -   [x] Basic API
+-   [x] User Website (Next.js)
+-   [x] Admin Dashboard (Next.js)
 
 ### Phase 2 (Q2 2024)
 
--   [ ] Admin dashboard
 -   [ ] Real-time streaming
 -   [ ] Advanced ML models
 -   [ ] Mobile API
+-   [ ] Full authentication system
+-   [ ] Advanced analytics features
 
 ### Phase 3 (Q3 2024)
 
