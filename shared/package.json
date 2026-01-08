@@ -1,0 +1,19 @@
+{
+  "name": "@algblogs/shared",
+  "version": "1.0.0",
+  "description": "Shared types, utilities, and data for AlgBlogs",
+  "main": "index.ts",
+  "types": "index.ts",
+  "exports": {
+    "./types": "./types/index.ts",
+    "./data": "./data/wilayas.ts",
+    "./utils": "./utils/index.ts"
+  },
+  "keywords": [
+    "algblogs",
+    "shared"
+  ],
+  "author": "AlgBlogs",
+  "license": "UNLICENSED",
+  "private": true
+}

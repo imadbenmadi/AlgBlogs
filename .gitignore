@@ -98,10 +98,14 @@ data/
 !schemas/**/*.json
 !infrastructure/**/*.json
 
-# Node modules (if dashboard added)
+# Node modules and Next.js
 node_modules/
 package-lock.json
 yarn.lock
+.next/
+next-env.d.ts
+out/
+.vercel/
 
 # Build artifacts
 *.pyc
