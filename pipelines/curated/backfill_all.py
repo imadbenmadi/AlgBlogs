@@ -1,0 +1,114 @@
+# Databricks notebook source
+# MAGIC %md
+# MAGIC # Curated Pipeline - Backfill Orchestrator
+# MAGIC
+# MAGIC Runs all curated products for either a single execution date (daily) or a date range (backfill).
+
+# COMMAND ----------
+
+from datetime import datetime, timedelta
+import sys
+
+# Databricks provides `dbutils` in the notebook runtime. Keep a safe fallback for non-Databricks execution.
+dbutils = globals().get("dbutils")
+
+
+def _add_repo_to_syspath():
+    candidates = []
+    try:
+        base = dbutils.widgets.get("notebook_base_path") if dbutils is not None else None
+        if base:
+            candidates.append(f"/Workspace{base}")
+    except Exception:
+        pass
+    candidates.append("/Workspace/Repos/AlgBlogs")
+    for candidate in candidates:
+        if candidate and candidate not in sys.path:
+            sys.path.append(candidate)
+
+
+_add_repo_to_syspath()
+
+from pipelines.utils import get_execution_date, get_execution_mode
+
+
+def _get_widget(name: str, default: str | None = None):
+    try:
+        if dbutils is not None:
+            return dbutils.widgets.get(name)
+    except Exception:
+        pass
+    return default
+
+
+def _daterange(start_date: str, end_date: str):
+    start = datetime.strptime(start_date, "%Y-%m-%d")
+    end = datetime.strptime(end_date, "%Y-%m-%d")
+    current = start
+    while current <= end:
+        yield current.strftime("%Y-%m-%d")
+        current = current + timedelta(days=1)
+
+
+execution_mode = get_execution_mode()
+
+print("=== Curated Backfill Orchestrator ===")
+print(f"Mode: {execution_mode}")
+
+if execution_mode == "backfill":
+    start_date = _get_widget("start_date")
+    end_date = _get_widget("end_date")
+    if not start_date or not end_date:
+        raise ValueError("Backfill mode requires start_date and end_date widgets")
+
+    dates = list(_daterange(start_date, end_date))
+else:
+    dates = [get_execution_date()]
+
+print(f"Dates to process: {len(dates)}")
+
+# COMMAND ----------
+
+if dbutils is None:
+    raise RuntimeError("This orchestrator expects to run in Databricks (dbutils required)")
+
+for execution_date in dates:
+    print(f"--- Curated processing: {execution_date} ---")
+
+    # Trends
+    dbutils.notebook.run(
+        "./trends",
+        timeout_seconds=7200,
+        arguments={"execution_date": execution_date, "mode": execution_mode},
+    )
+
+    # Emotion aggregation
+    dbutils.notebook.run(
+        "./emotion",
+        timeout_seconds=7200,
+        arguments={"execution_date": execution_date, "mode": execution_mode},
+    )
+
+    # Moderation flags
+    dbutils.notebook.run(
+        "./moderation",
+        timeout_seconds=7200,
+        arguments={"execution_date": execution_date, "mode": execution_mode},
+    )
+
+    # Community health
+    dbutils.notebook.run(
+        "./community_health",
+        timeout_seconds=7200,
+        arguments={"execution_date": execution_date, "mode": execution_mode},
+    )
+
+    # Feed
+    dbutils.notebook.run(
+        "./feed",
+        timeout_seconds=7200,
+        arguments={"execution_date": execution_date, "mode": execution_mode},
+    )
+
+print("=== Curated pipeline completed successfully ===")
+dbutils.notebook.exit("Success")
