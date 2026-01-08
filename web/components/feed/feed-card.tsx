@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowUp, MessageCircle, Bookmark, Share2 } from "lucide-react";
-import type { FeedResponse } from "../../../../shared/types";
+import type { FeedResponse } from "@/lib/shared/types";
 
 interface FeedCardProps {
   post: FeedResponse;

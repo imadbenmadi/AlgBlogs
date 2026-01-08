@@ -1,7 +1,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useQuery } from "@tantml:parameter>
+import { useQuery } from "@tanstack/react-query";
 import { pipelineApi } from "@/lib/api";
 import { Activity, Database, AlertTriangle, CheckCircle } from "lucide-react";
 

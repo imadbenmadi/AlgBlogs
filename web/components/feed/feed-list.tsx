@@ -4,7 +4,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { FeedCard } from "./feed-card";
 import { feedApi } from "@/lib/api";
-import type { FeedResponse } from "../../../../shared/types";
+import type { FeedResponse } from "@/lib/shared/types";
 
 interface FeedListProps {
   userId: string;
