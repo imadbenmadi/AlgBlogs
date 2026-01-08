@@ -21,7 +21,26 @@ from pyspark.sql.functions import (
 )
 from pyspark.sql.window import Window
 import sys
-sys.path.append('/Workspace/Repos/AlgBlogs')
+
+# Databricks provides `dbutils` in the notebook runtime. Keep a safe fallback for non-Databricks execution.
+dbutils = globals().get("dbutils")
+
+
+def _add_repo_to_syspath():
+    candidates = []
+    try:
+        base = dbutils.widgets.get("notebook_base_path") if dbutils is not None else None
+        if base:
+            candidates.append(f"/Workspace{base}")
+    except Exception:
+        pass
+    candidates.append('/Workspace/Repos/AlgBlogs')
+    for candidate in candidates:
+        if candidate and candidate not in sys.path:
+            sys.path.append(candidate)
+
+
+_add_repo_to_syspath()
 
 from pipelines.utils import (
     get_spark_session, get_execution_date, get_execution_mode,
@@ -29,6 +48,7 @@ from pipelines.utils import (
 )
 from schemas.raw.posts_raw_schema import posts_raw_schema
 from schemas.staged.posts_clean_schema import ALGERIA_WILAYAS
+from schemas.staged.posts_clean_schema import posts_clean_ddl
 
 # COMMAND ----------
 
@@ -47,6 +67,9 @@ print(f"Execution Mode: {execution_mode}")
 # COMMAND ----------
 
 spark = get_spark_session("Posts Raw to Staged")
+
+# Ensure target table exists
+spark.sql(posts_clean_ddl)
 
 # Read from raw S3 location
 raw_posts_path = f"s3://algblogs-lakehouse-prod/raw/posts/"

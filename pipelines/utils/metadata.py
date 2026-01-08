@@ -16,6 +16,13 @@ def record_pipeline_metadata(run_info: Dict[str, Any]):
         run_info: Dictionary containing run information
     """
     spark = SparkSession.getActiveSession()
+
+    # Ensure tracking table exists
+    try:
+        from schemas.curated.pipeline_runs_schema import pipeline_runs_ddl
+        spark.sql(pipeline_runs_ddl)
+    except Exception as e:
+        print(f"Warning: could not ensure pipeline_runs table exists: {e}")
     
     # Create metadata record
     metadata = {

@@ -10,16 +10,37 @@
 
 from pyspark.sql.functions import (
     col, count, countDistinct, sum as _sum, avg, when, lit,
-    to_date, datediff, current_date, expr, array, struct, to_json
+    to_date, datediff, current_date, expr, array, struct, to_json, explode
 )
 from pyspark.sql.window import Window
 import sys
-sys.path.append('/Workspace/Repos/AlgBlogs')
+
+# Databricks provides `dbutils` in the notebook runtime. Keep a safe fallback for non-Databricks execution.
+dbutils = globals().get("dbutils")
+
+
+def _add_repo_to_syspath():
+    candidates = []
+    try:
+        base = dbutils.widgets.get("notebook_base_path") if dbutils is not None else None
+        if base:
+            candidates.append(f"/Workspace{base}")
+    except Exception:
+        pass
+    candidates.append('/Workspace/Repos/AlgBlogs')
+    for candidate in candidates:
+        if candidate and candidate not in sys.path:
+            sys.path.append(candidate)
+
+
+_add_repo_to_syspath()
 
 from pipelines.utils import (
     get_spark_session, get_execution_date, read_from_iceberg,
     write_to_iceberg, PipelineContext
 )
+
+from schemas.curated.topic_trends_daily_schema import topic_trends_daily_ddl
 
 # COMMAND ----------
 
@@ -27,6 +48,9 @@ execution_date = get_execution_date()
 print(f"Execution Date: {execution_date}")
 
 spark = get_spark_session("Trend Intelligence")
+
+# Ensure target table exists
+spark.sql(topic_trends_daily_ddl)
 
 # COMMAND ----------
 
@@ -69,7 +93,7 @@ print(f"Loaded data: {df_posts.count()} posts, {df_engagement.count()} events, {
 # COMMAND ----------
 
 # Join posts with manual events based on keywords and wilaya
-from pyspark.sql.functions import array_contains, lower
+from pyspark.sql.functions import lower
 
 # Create exploded keywords for matching
 df_events_expanded = df_manual_events.select(
@@ -94,11 +118,14 @@ df_posts_matched = df_posts.alias("p").join(
 )
 
 # Aggregate event-based trends
-df_event_trends = df_posts_matched \
+df_event_posts = df_posts_matched \
     .filter(col("event_id").isNotNull()) \
+    .select("date", "topic_id", "wilaya_id", "wilaya_name", "event_id", "post_id", "user_id")
+
+df_event_trends = df_event_posts \
     .groupBy("date", "topic_id", "wilaya_id", "wilaya_name", "event_id") \
     .agg(
-        count("post_id").alias("post_count"),
+        countDistinct("post_id").alias("post_count"),
         countDistinct("user_id").alias("unique_users"),
         lit("event").alias("trend_type")
     )
@@ -109,15 +136,29 @@ df_event_trends = df_event_trends.withColumn(
     (col("post_count") * 10 + col("unique_users") * 5) * 1.0
 )
 
-# Add engagement counts
-df_event_trends_with_eng = df_event_trends.alias("t").join(
-    df_engagement.groupBy("post_id").agg(count("*").alias("eng_count")).alias("e"),
-    col("t.post_id") == col("e.post_id"),
+# Add engagement counts (sum engagement events for posts mapped to an event trend)
+df_eng_counts = df_engagement.groupBy("post_id").agg(count("*").alias("eng_count"))
+
+df_event_eng = df_event_posts.select(
+    "date", "topic_id", "wilaya_id", "event_id", "post_id"
+).join(
+    df_eng_counts,
+    "post_id",
     "left"
+).groupBy(
+    "date", "topic_id", "wilaya_id", "event_id"
+).agg(
+    _sum(when(col("eng_count").isNotNull(), col("eng_count")).otherwise(0)).cast("int").alias("engagement_count")
+)
+
+df_event_trends_with_eng = df_event_trends.join(
+    df_event_eng,
+    on=["date", "topic_id", "wilaya_id", "event_id"],
+    how="left"
 ).withColumn(
     "engagement_count",
-    when(col("eng_count").isNotNull(), col("eng_count")).otherwise(0)
-).drop("eng_count")
+    when(col("engagement_count").isNotNull(), col("engagement_count")).otherwise(lit(0))
+)
 
 print(f"Event-based trends: {df_event_trends.count()}")
 
@@ -172,22 +213,21 @@ df_organic_trends = df_topic_activity.alias("a").join(
     col("trend_score") > 5.0  # Only significant trends
 )
 
-# Add engagement counts
-df_organic_trends_with_eng = df_organic_trends.alias("t").join(
-    df_posts.select("date", "topic_id", "wilaya_id", "post_id").alias("p"),
-    (col("t.date") == col("p.date")) &
-    (col("t.topic_id") == col("p.topic_id")) &
-    (col("t.wilaya_id") == col("p.wilaya_id")),
+df_topic_engagement = df_posts.select("date", "topic_id", "wilaya_id", "post_id").join(
+    df_eng_counts,
+    "post_id",
     "left"
-).join(
-    df_engagement.groupBy("post_id").agg(count("*").alias("eng_count")).alias("e"),
-    col("p.post_id") == col("e.post_id"),
-    "left"
-).groupBy(
-    "t.date", "t.topic_id", "t.wilaya_id", "t.wilaya_name",
-    "t.post_count", "t.unique_users", "t.trend_score"
-).agg(
-    _sum(when(col("eng_count").isNotNull(), col("eng_count")).otherwise(0)).alias("engagement_count")
+).groupBy("date", "topic_id", "wilaya_id").agg(
+    _sum(when(col("eng_count").isNotNull(), col("eng_count")).otherwise(0)).cast("int").alias("engagement_count")
+)
+
+df_organic_trends_with_eng = df_organic_trends.join(
+    df_topic_engagement,
+    on=["date", "topic_id", "wilaya_id"],
+    how="left"
+).withColumn(
+    "engagement_count",
+    when(col("engagement_count").isNotNull(), col("engagement_count")).otherwise(lit(0))
 )
 
 df_organic_trends_final = df_organic_trends_with_eng.withColumn(
@@ -250,4 +290,6 @@ with PipelineContext("curated_trends") as ctx:
 
 # COMMAND ----------
 
-dbutils.notebook.exit("Success: Trend intelligence generated")
+if dbutils is not None:
+    dbutils.notebook.exit("Success: Trend intelligence generated")
+print("Success: Trend intelligence generated")

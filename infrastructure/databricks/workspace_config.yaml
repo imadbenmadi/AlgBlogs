@@ -2,113 +2,113 @@
 # This file should be used with Databricks CLI or Terraform
 
 workspace_config:
-  name: "algblogs-prod"
-  cloud_provider: "AWS"
-  region: "us-east-1"
-  
+    name: "algblogs-prod"
+    cloud_provider: "AWS"
+    region: "eu-central-1"
+
 clusters:
-  - name: "algblogs-batch-cluster"
-    spark_version: "13.3.x-scala2.12"
-    node_type_id: "i3.xlarge"
-    driver_node_type_id: "i3.xlarge"
-    autoscale:
-      min_workers: 2
-      max_workers: 8
-    autotermination_minutes: 30
-    spark_conf:
-      "spark.sql.adaptive.enabled": "true"
-      "spark.sql.adaptive.coalescePartitions.enabled": "true"
-      "spark.databricks.delta.optimizeWrite.enabled": "true"
-      "spark.databricks.delta.autoCompact.enabled": "true"
-      # Iceberg configurations
-      "spark.sql.extensions": "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions"
-      "spark.sql.catalog.spark_catalog": "org.apache.iceberg.spark.SparkSessionCatalog"
-      "spark.sql.catalog.spark_catalog.type": "hive"
-      "spark.sql.catalog.algblogs_catalog": "org.apache.iceberg.spark.SparkCatalog"
-      "spark.sql.catalog.algblogs_catalog.type": "glue"
-      "spark.sql.catalog.algblogs_catalog.warehouse": "s3://algblogs-lakehouse-prod/"
-    init_scripts:
-      - s3://algblogs-lakehouse-prod/scripts/init_cluster.sh
-    
-  - name: "algblogs-streaming-cluster"
-    spark_version: "13.3.x-scala2.12"
-    node_type_id: "i3.xlarge"
-    driver_node_type_id: "i3.xlarge"
-    num_workers: 3
-    spark_conf:
-      "spark.sql.adaptive.enabled": "true"
-      "spark.streaming.backpressure.enabled": "true"
+    - name: "algblogs-batch-cluster"
+      spark_version: "13.3.x-scala2.12"
+      node_type_id: "i3.xlarge"
+      driver_node_type_id: "i3.xlarge"
+      autoscale:
+          min_workers: 2
+          max_workers: 8
+      autotermination_minutes: 30
+      spark_conf:
+          "spark.sql.adaptive.enabled": "true"
+          "spark.sql.adaptive.coalescePartitions.enabled": "true"
+          "spark.databricks.delta.optimizeWrite.enabled": "true"
+          "spark.databricks.delta.autoCompact.enabled": "true"
+          # Iceberg configurations
+          "spark.sql.extensions": "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions"
+          "spark.sql.catalog.spark_catalog": "org.apache.iceberg.spark.SparkSessionCatalog"
+          "spark.sql.catalog.spark_catalog.type": "hive"
+          "spark.sql.catalog.algblogs_catalog": "org.apache.iceberg.spark.SparkCatalog"
+          "spark.sql.catalog.algblogs_catalog.type": "glue"
+          "spark.sql.catalog.algblogs_catalog.warehouse": "s3://algblogs-lakehouse-prod/"
+      init_scripts:
+          - s3://algblogs-lakehouse-prod/scripts/init_cluster.sh
+
+    - name: "algblogs-streaming-cluster"
+      spark_version: "13.3.x-scala2.12"
+      node_type_id: "i3.xlarge"
+      driver_node_type_id: "i3.xlarge"
+      num_workers: 3
+      spark_conf:
+          "spark.sql.adaptive.enabled": "true"
+          "spark.streaming.backpressure.enabled": "true"
 
 libraries:
-  - maven:
-      coordinates: "org.apache.iceberg:iceberg-spark-runtime-3.4_2.12:1.4.2"
-  - maven:
-      coordinates: "software.amazon.awssdk:bundle:2.20.0"
-  - maven:
-      coordinates: "software.amazon.awssdk:url-connection-client:2.20.0"
-  - pypi:
-      package: "great-expectations==0.18.0"
-  - pypi:
-      package: "pydantic==2.0.0"
+    - maven:
+          coordinates: "org.apache.iceberg:iceberg-spark-runtime-3.4_2.12:1.4.2"
+    - maven:
+          coordinates: "software.amazon.awssdk:bundle:2.20.0"
+    - maven:
+          coordinates: "software.amazon.awssdk:url-connection-client:2.20.0"
+    - pypi:
+          package: "great-expectations==0.18.0"
+    - pypi:
+          package: "pydantic==2.0.0"
 
 secrets:
-  - scope: "algblogs-prod"
-    secrets:
-      - key: "aws_access_key"
-      - key: "aws_secret_key"
-      - key: "s3_bucket_name"
-      - key: "glue_database_name"
+    - scope: "algblogs-prod"
+      secrets:
+          - key: "aws_access_key"
+          - key: "aws_secret_key"
+          - key: "s3_bucket_name"
+          - key: "glue_database_name"
 
 repos:
-  - url: "https://github.com/imadbenmadi/AlgBlogs"
-    provider: "gitHub"
-    branch: "main"
-    path: "/Repos/AlgBlogs"
+    - url: "https://github.com/imadbenmadi/AlgBlogs"
+      provider: "gitHub"
+      branch: "main"
+      path: "/Repos/AlgBlogs"
 
 jobs:
-  - name: "daily_batch_pipeline"
-    schedule:
-      quartz_cron_expression: "0 0 2 * * ?"  # Run at 2 AM daily
-      timezone_id: "Africa/Algiers"
-    max_concurrent_runs: 1
-    tasks:
-      - task_key: "raw_to_staged"
-        notebook_task:
-          notebook_path: "/Repos/AlgBlogs/pipelines/raw_to_staged/main"
-        cluster_key: "algblogs-batch-cluster"
-      
-      - task_key: "enrichment"
-        depends_on:
+    - name: "daily_batch_pipeline"
+      schedule:
+          quartz_cron_expression: "0 0 2 * * ?" # Run at 2 AM daily
+          timezone_id: "Africa/Algiers"
+      max_concurrent_runs: 1
+      tasks:
           - task_key: "raw_to_staged"
-        notebook_task:
-          notebook_path: "/Repos/AlgBlogs/pipelines/enrichment/main"
-        cluster_key: "algblogs-batch-cluster"
-      
-      - task_key: "curated_trends"
-        depends_on:
+            notebook_task:
+                notebook_path: "/Repos/AlgBlogs/pipelines/raw_to_staged/main"
+            cluster_key: "algblogs-batch-cluster"
+
           - task_key: "enrichment"
-        notebook_task:
-          notebook_path: "/Repos/AlgBlogs/pipelines/curated/trends"
-        cluster_key: "algblogs-batch-cluster"
-      
-      - task_key: "curated_emotion"
-        depends_on:
-          - task_key: "enrichment"
-        notebook_task:
-          notebook_path: "/Repos/AlgBlogs/pipelines/curated/emotion"
-        cluster_key: "algblogs-batch-cluster"
-      
-      - task_key: "curated_feed"
-        depends_on:
+            depends_on:
+                - task_key: "raw_to_staged"
+            notebook_task:
+                notebook_path: "/Repos/AlgBlogs/pipelines/enrichment/main"
+            cluster_key: "algblogs-batch-cluster"
+
           - task_key: "curated_trends"
+            depends_on:
+                - task_key: "enrichment"
+            notebook_task:
+                notebook_path: "/Repos/AlgBlogs/pipelines/curated/trends"
+            cluster_key: "algblogs-batch-cluster"
+
           - task_key: "curated_emotion"
-        notebook_task:
-          notebook_path: "/Repos/AlgBlogs/pipelines/curated/feed"
-        cluster_key: "algblogs-batch-cluster"
-      
-      - task_key: "community_health"
-        depends_on:
-          - task_key: "enrichment"
-        notebook_task:
-          notebook_path: "/Repos/AlgBlogs/pipelines/curated/community_health"
-        cluster_key: "algblogs-batch-cluster"
+            depends_on:
+                - task_key: "enrichment"
+            notebook_task:
+                notebook_path: "/Repos/AlgBlogs/pipelines/curated/emotion"
+            cluster_key: "algblogs-batch-cluster"
+
+          - task_key: "curated_feed"
+            depends_on:
+                - task_key: "curated_trends"
+                - task_key: "curated_emotion"
+            notebook_task:
+                notebook_path: "/Repos/AlgBlogs/pipelines/curated/feed"
+            cluster_key: "algblogs-batch-cluster"
+
+          - task_key: "community_health"
+            depends_on:
+                - task_key: "enrichment"
+            notebook_task:
+                notebook_path: "/Repos/AlgBlogs/pipelines/curated/community_health"
+            cluster_key: "algblogs-batch-cluster"

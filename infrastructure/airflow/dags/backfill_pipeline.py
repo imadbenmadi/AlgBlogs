@@ -2,10 +2,14 @@
 AlgBlogs Backfill DAG
 Supports backfilling historical data for specific date ranges
 """
+import os
 from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.providers.databricks.operators.databricks import DatabricksSubmitRunOperator
 from airflow.operators.python import PythonOperator
+
+
+NOTEBOOK_BASE_PATH = os.getenv('DATABRICKS_NOTEBOOK_BASE_PATH', '/Repos/AlgBlogs').rstrip('/')
 
 default_args = {
     'owner': 'algblogs-data-team',
@@ -68,11 +72,12 @@ backfill_raw_to_staged = DatabricksSubmitRunOperator(
         'num_workers': 4,
     },
     notebook_task={
-        'notebook_path': '/Repos/AlgBlogs/pipelines/raw_to_staged/main',
+        'notebook_path': f"{NOTEBOOK_BASE_PATH}/pipelines/raw_to_staged/main",
         'base_parameters': {
             'start_date': "{{ dag_run.conf.get('start_date') }}",
             'end_date': "{{ dag_run.conf.get('end_date') }}",
             'mode': 'backfill',
+            'notebook_base_path': NOTEBOOK_BASE_PATH,
         },
     },
     dag=dag,
@@ -87,11 +92,12 @@ backfill_enrichment = DatabricksSubmitRunOperator(
         'num_workers': 4,
     },
     notebook_task={
-        'notebook_path': '/Repos/AlgBlogs/pipelines/enrichment/main',
+        'notebook_path': f"{NOTEBOOK_BASE_PATH}/pipelines/enrichment/main",
         'base_parameters': {
             'start_date': "{{ dag_run.conf.get('start_date') }}",
             'end_date': "{{ dag_run.conf.get('end_date') }}",
             'mode': 'backfill',
+            'notebook_base_path': NOTEBOOK_BASE_PATH,
         },
     },
     dag=dag,
@@ -106,11 +112,12 @@ backfill_curated = DatabricksSubmitRunOperator(
         'num_workers': 4,
     },
     notebook_task={
-        'notebook_path': '/Repos/AlgBlogs/pipelines/curated/backfill_all',
+        'notebook_path': f"{NOTEBOOK_BASE_PATH}/pipelines/curated/backfill_all",
         'base_parameters': {
             'start_date': "{{ dag_run.conf.get('start_date') }}",
             'end_date': "{{ dag_run.conf.get('end_date') }}",
             'mode': 'backfill',
+            'notebook_base_path': NOTEBOOK_BASE_PATH,
         },
     },
     dag=dag,

@@ -12,12 +12,34 @@
 from pyspark.sql.functions import col, udf, struct, explode
 from pyspark.sql.types import ArrayType, StructType, StructField, StringType, FloatType
 import sys
-sys.path.append('/Workspace/Repos/AlgBlogs')
+
+# Databricks provides `dbutils` in the notebook runtime. Keep a safe fallback for non-Databricks execution.
+dbutils = globals().get("dbutils")
+
+
+def _add_repo_to_syspath():
+    candidates = []
+    try:
+        base = dbutils.widgets.get("notebook_base_path") if dbutils is not None else None
+        if base:
+            candidates.append(f"/Workspace{base}")
+    except Exception:
+        pass
+    candidates.append('/Workspace/Repos/AlgBlogs')
+    for candidate in candidates:
+        if candidate and candidate not in sys.path:
+            sys.path.append(candidate)
+
+
+_add_repo_to_syspath()
 
 from pipelines.utils import (
     get_spark_session, get_execution_date, read_from_iceberg,
     write_to_iceberg, PipelineContext
 )
+
+from schemas.enriched.posts_enriched_schema import posts_enriched_ddl
+from schemas.enriched.comments_enriched_schema import comments_enriched_ddl
 
 # COMMAND ----------
 
@@ -97,6 +119,10 @@ emotion_udf = udf(lambda text: classify_emotion_batch([text])[0], emotion_schema
 # COMMAND ----------
 
 spark = get_spark_session("Emotion Enrichment")
+
+# Ensure target tables exist
+spark.sql(posts_enriched_ddl)
+spark.sql(comments_enriched_ddl)
 
 with PipelineContext("emotion_enrichment_posts") as ctx:
     
@@ -191,4 +217,6 @@ with PipelineContext("emotion_enrichment_comments") as ctx:
 
 # COMMAND ----------
 
-dbutils.notebook.exit("Success: Emotion enrichment completed")
+if dbutils is not None:
+    dbutils.notebook.exit("Success: Emotion enrichment completed")
+print("Success: Emotion enrichment completed")

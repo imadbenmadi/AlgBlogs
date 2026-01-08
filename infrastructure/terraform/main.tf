@@ -11,7 +11,7 @@ terraform {
   backend "s3" {
     bucket = "algblogs-terraform-state"
     key    = "lakehouse/terraform.tfstate"
-    region = "us-east-1"
+    region = "eu-central-1"
   }
 }
 
@@ -19,23 +19,7 @@ provider "aws" {
   region = var.aws_region
 }
 
-variable "aws_region" {
-  description = "AWS region for resources"
-  type        = string
-  default     = "us-east-1"
-}
 
-variable "environment" {
-  description = "Environment name (prod, staging, dev)"
-  type        = string
-  default     = "prod"
-}
-
-variable "project_name" {
-  description = "Project name prefix"
-  type        = string
-  default     = "algblogs"
-}
 
 # S3 Lakehouse Bucket
 resource "aws_s3_bucket" "lakehouse" {

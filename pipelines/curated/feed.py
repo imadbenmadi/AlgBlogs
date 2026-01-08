@@ -13,12 +13,33 @@ from pyspark.sql.functions import (
 )
 from pyspark.sql.window import Window
 import sys
-sys.path.append('/Workspace/Repos/AlgBlogs')
+
+# Databricks provides `dbutils` in the notebook runtime. Keep a safe fallback for non-Databricks execution.
+dbutils = globals().get("dbutils")
+
+
+def _add_repo_to_syspath():
+    candidates = []
+    try:
+        base = dbutils.widgets.get("notebook_base_path") if dbutils is not None else None
+        if base:
+            candidates.append(f"/Workspace{base}")
+    except Exception:
+        pass
+    candidates.append('/Workspace/Repos/AlgBlogs')
+    for candidate in candidates:
+        if candidate and candidate not in sys.path:
+            sys.path.append(candidate)
+
+
+_add_repo_to_syspath()
 
 from pipelines.utils import (
     get_spark_session, get_execution_date, read_from_iceberg,
     write_to_iceberg, PipelineContext
 )
+
+from schemas.curated.feed_candidates_daily_schema import feed_candidates_daily_ddl
 
 # COMMAND ----------
 
@@ -26,6 +47,9 @@ execution_date = get_execution_date()
 print(f"Execution Date: {execution_date}")
 
 spark = get_spark_session("Feed Generation")
+
+# Ensure target table exists
+spark.sql(feed_candidates_daily_ddl)
 
 # COMMAND ----------
 
@@ -188,4 +212,6 @@ with PipelineContext("curated_feed") as ctx:
 
 # COMMAND ----------
 
-dbutils.notebook.exit("Success: Feed candidates generated")
+if dbutils is not None:
+    dbutils.notebook.exit("Success: Feed candidates generated")
+print("Success: Feed candidates generated")

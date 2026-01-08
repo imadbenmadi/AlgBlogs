@@ -73,7 +73,7 @@ derby.log
 
 # AWS
 .aws/
-
+.venv
 # Secrets
 secrets.yaml
 secrets.json

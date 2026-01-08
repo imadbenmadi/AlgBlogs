@@ -2,11 +2,15 @@
 AlgBlogs Daily Batch Pipeline DAG
 Orchestrates the complete data pipeline from raw to curated
 """
+import os
 from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.providers.databricks.operators.databricks import DatabricksSubmitRunOperator
 from airflow.operators.python import PythonOperator
 from airflow.utils.task_group import TaskGroup
+
+
+NOTEBOOK_BASE_PATH = os.getenv('DATABRICKS_NOTEBOOK_BASE_PATH', '/Repos/AlgBlogs').rstrip('/')
 
 default_args = {
     'owner': 'algblogs-data-team',
@@ -35,6 +39,7 @@ notebook_params = {
     'execution_date': '{{ ds }}',
     'execution_ts': '{{ ts }}',
     'environment': 'prod',
+    'notebook_base_path': NOTEBOOK_BASE_PATH,
 }
 
 # Cluster configuration for pipeline tasks
@@ -63,7 +68,7 @@ raw_to_staged = DatabricksSubmitRunOperator(
     databricks_conn_id='databricks_default',
     new_cluster=cluster_config,
     notebook_task={
-        'notebook_path': '/Repos/AlgBlogs/pipelines/raw_to_staged/main',
+        'notebook_path': f"{NOTEBOOK_BASE_PATH}/pipelines/raw_to_staged/main",
         'base_parameters': notebook_params,
     },
     dag=dag,
@@ -75,7 +80,7 @@ enrichment = DatabricksSubmitRunOperator(
     databricks_conn_id='databricks_default',
     new_cluster=cluster_config,
     notebook_task={
-        'notebook_path': '/Repos/AlgBlogs/pipelines/enrichment/main',
+        'notebook_path': f"{NOTEBOOK_BASE_PATH}/pipelines/enrichment/main",
         'base_parameters': notebook_params,
     },
     dag=dag,
@@ -89,7 +94,7 @@ with TaskGroup('curated_products', dag=dag) as curated_products:
         databricks_conn_id='databricks_default',
         new_cluster=cluster_config,
         notebook_task={
-            'notebook_path': '/Repos/AlgBlogs/pipelines/curated/trends',
+            'notebook_path': f"{NOTEBOOK_BASE_PATH}/pipelines/curated/trends",
             'base_parameters': notebook_params,
         },
     )
@@ -99,7 +104,7 @@ with TaskGroup('curated_products', dag=dag) as curated_products:
         databricks_conn_id='databricks_default',
         new_cluster=cluster_config,
         notebook_task={
-            'notebook_path': '/Repos/AlgBlogs/pipelines/curated/emotion',
+            'notebook_path': f"{NOTEBOOK_BASE_PATH}/pipelines/curated/emotion",
             'base_parameters': notebook_params,
         },
     )
@@ -109,7 +114,7 @@ with TaskGroup('curated_products', dag=dag) as curated_products:
         databricks_conn_id='databricks_default',
         new_cluster=cluster_config,
         notebook_task={
-            'notebook_path': '/Repos/AlgBlogs/pipelines/curated/moderation',
+            'notebook_path': f"{NOTEBOOK_BASE_PATH}/pipelines/curated/moderation",
             'base_parameters': notebook_params,
         },
     )
@@ -119,7 +124,7 @@ with TaskGroup('curated_products', dag=dag) as curated_products:
         databricks_conn_id='databricks_default',
         new_cluster=cluster_config,
         notebook_task={
-            'notebook_path': '/Repos/AlgBlogs/pipelines/curated/community_health',
+            'notebook_path': f"{NOTEBOOK_BASE_PATH}/pipelines/curated/community_health",
             'base_parameters': notebook_params,
         },
     )
@@ -130,7 +135,7 @@ curated_feed = DatabricksSubmitRunOperator(
     databricks_conn_id='databricks_default',
     new_cluster=cluster_config,
     notebook_task={
-        'notebook_path': '/Repos/AlgBlogs/pipelines/curated/feed',
+        'notebook_path': f"{NOTEBOOK_BASE_PATH}/pipelines/curated/feed",
         'base_parameters': notebook_params,
     },
     dag=dag,
