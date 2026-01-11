@@ -11,10 +11,6 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install great-expectations
-
-# COMMAND ----------
-
 from pyspark.sql.functions import (
     col, to_date, length, size, split, trim, regexp_replace,
     current_timestamp, row_number
@@ -68,16 +64,60 @@ print(f"Execution Mode: {execution_mode}")
 
 spark = get_spark_session("Posts Raw to Staged")
 
-# Ensure target table exists
+full_table_name = "`algblogs_catalog`.`staged`.`posts_clean`"
+
+# Ensure target table exists with the expected schema.
+# Some historic runs may have created the table with `date` as STRING (Delta),
+# which cannot always be altered safely. For overwrite pipelines, it's safe to
+# drop + recreate from raw.
+try:
+    from pyspark.sql.types import DateType
+
+    should_recreate = False
+
+    # Check provider via SHOW CREATE TABLE (works across providers).
+    try:
+        ddl = "\n".join(r[0] for r in spark.sql(f"SHOW CREATE TABLE {full_table_name}").collect()).lower()
+        if "using iceberg" not in ddl:
+            should_recreate = True
+    except Exception:
+        # If SHOW CREATE TABLE fails, fall back to schema-only checks.
+        pass
+
+    existing_schema = spark.table(full_table_name).schema
+    existing_date_type = next((f.dataType for f in existing_schema.fields if f.name == "date"), None)
+    if existing_date_type is not None and not isinstance(existing_date_type, DateType):
+        should_recreate = True
+
+    if should_recreate:
+        spark.sql(f"DROP TABLE IF EXISTS {full_table_name}")
+except Exception:
+    # Table doesn't exist or can't be inspected; proceed to create.
+    pass
+
 spark.sql(posts_clean_ddl)
 
 # Read from raw S3 location
 raw_posts_path = f"s3://algblogs-lakehouse-prod/raw/posts/"
 
+
+def _path_exists(path: str) -> bool:
+    if dbutils is None:
+        return True
+    try:
+        dbutils.fs.ls(path)
+        return True
+    except Exception:
+        return False
+
 try:
-    df_raw = spark.read.format("json") \
-        .schema(posts_raw_schema) \
-        .load(raw_posts_path)
+    if not _path_exists(raw_posts_path):
+        print(f"No raw posts found at {raw_posts_path}; continuing with 0 records.")
+        df_raw = spark.createDataFrame([], posts_raw_schema)
+    else:
+        df_raw = spark.read.format("json") \
+            .schema(posts_raw_schema) \
+            .load(raw_posts_path)
     
     # Filter by execution date if in daily mode
     if execution_mode == "daily":

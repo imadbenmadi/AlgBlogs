@@ -1,5 +1,5 @@
 # .gitignore for AlgBlogs Intelligence Platform
-
+smoke_test.ps1
 # Python
 __pycache__/
 *.py[cod]
@@ -22,7 +22,8 @@ wheels/
 .installed.cfg
 *.egg
 MANIFEST
-
+local_seed
+logs
 # Virtual environments
 venv/
 env/
@@ -46,6 +47,8 @@ venv.bak/
 .env.local
 .env.*.local
 *.env
+!.env.example
+!.env.example
 
 # Terraform
 *.tfstate
@@ -66,6 +69,11 @@ logs/
 dags/__pycache__/
 unittests.cfg
 
+# SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+
 # Spark
 spark-warehouse/
 metastore_db/
@@ -79,10 +87,13 @@ secrets.yaml
 secrets.json
 *.key
 *.pem
-
+.env*
+!.env.example
 # Logs
 *.log
 logs/
+.env.local
+.env.production
 
 # Temporary files
 tmp/

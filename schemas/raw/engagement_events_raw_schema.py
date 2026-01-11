@@ -19,7 +19,6 @@ engagement_events_raw_schema = StructType([
 engagement_events_raw_table_properties = {
     "format-version": "2",
     "write.format.default": "parquet",
-    "write.parquet.compression-codec": "snappy",
 }
 
 engagement_events_raw_partition_spec = ["date(created_at)", "event_type"]
@@ -42,7 +41,7 @@ VALID_EVENT_TYPES = [
 ]
 
 engagement_events_raw_ddl = """
-CREATE TABLE IF NOT EXISTS algblogs_catalog.raw.engagement_events (
+CREATE TABLE IF NOT EXISTS `algblogs_catalog`.`raw`.`engagement_events` (
     event_id STRING NOT NULL,
     event_type STRING NOT NULL,
     post_id STRING NOT NULL,
@@ -57,7 +56,6 @@ PARTITIONED BY (days(created_at), event_type)
 TBLPROPERTIES (
     'format-version' = '2',
     'write.format.default' = 'parquet',
-    'write.parquet.compression-codec' = 'snappy'
 )
 LOCATION 's3://algblogs-lakehouse-prod/raw/engagement_events/'
 """

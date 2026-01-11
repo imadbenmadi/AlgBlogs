@@ -62,7 +62,7 @@ AlgBlogs/
 ├── api/                    # REST API
 │   ├── main.py            # FastAPI application
 │   └── requirements.txt   # Python dependencies
-├── admin_dashboard/        # Admin dashboard (planned)
+├── admin_dashboard/        # Admin dashboard (Next.js)
 └── docs/                   # Documentation
     ├── architecture.md    # Architecture documentation
     ├── runbook.md        # Operational runbook
@@ -77,14 +77,39 @@ AlgBlogs/
 
 -   AWS Account with appropriate permissions
 -   Databricks workspace
--   Python 3.11+
+-   Python 3.10+
 -   Terraform 1.0+
+
+### Local Dev (API + Both UIs)
+
+run the FastAPI backend and both Next.js apps locally (without the full cloud stack):
+
+```powershell
+# From the repo root
+./run_all.ps1
+
+# Stop only the processes started by the launcher
+./stop_all.ps1
+
+# Optional: run a repeatable end-to-end smoke test
+./smoke_test.ps1
+```
+
+This repo uses a single env file at the repo root:
+
+-   Copy `.env.example` → `.env`
+-   `run_all.ps1` loads `.env` automatically for API + both UIs
 
 ### 1. Infrastructure Setup
 
 ```bash
 # Navigate to terraform directory
 cd infrastructure/terraform
+
+# IMPORTANT: terraform init uses an S3 backend and requires AWS credentials.
+# On Windows, `.env` files are not auto-loaded into your shell.
+# Either run `aws configure` (recommended) OR in PowerShell load your .env into env vars:
+#   ./scripts/load_env.ps1 -Path .env
 
 # Initialize Terraform
 terraform init
@@ -192,7 +217,7 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 
 5. **Data Quality** (15 min)
 
-    - Great Expectations checks
+    - Data quality checks (custom validator; GE suites live in `data_quality/expectations`)
     - DQ report generation
 
 6. **Metadata Recording** (5 min)
@@ -347,7 +372,7 @@ See [docs/runbook.md](docs/runbook.md) for detailed troubleshooting.
 
 ## Roadmap
 
-### Phase 1 (Q1 2024) ✅
+### Phase 1 (Q1 2024)
 
 -   [x] Infrastructure setup
 -   [x] Core pipelines

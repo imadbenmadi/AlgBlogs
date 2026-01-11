@@ -1,8 +1,10 @@
+"""Data quality validation utilities.
+
+Note: This module intentionally avoids hard dependencies on Great Expectations.
+The project currently implements DQ checks using Spark DataFrame computations
+so the pipelines can run in Databricks Serverless environments without
+requiring additional libraries.
 """
-Data quality validation utilities using Great Expectations
-"""
-from great_expectations.data_context import BaseDataContext
-from great_expectations.core.batch import RuntimeBatchRequest
 from pyspark.sql import DataFrame
 from typing import Dict, List, Any
 import json

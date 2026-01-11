@@ -4,14 +4,14 @@ Cleaned and standardized posts data
 """
 from pyspark.sql.types import (
     StructType, StructField, StringType, TimestampType,
-    IntegerType, ArrayType, DoubleType
+    IntegerType, ArrayType, DoubleType, DateType
 )
 
 posts_clean_schema = StructType([
     StructField("post_id", StringType(), nullable=False),
     StructField("user_id", StringType(), nullable=False),
     StructField("created_at", TimestampType(), nullable=False),
-    StructField("date", StringType(), nullable=False),  # YYYY-MM-DD for partitioning
+    StructField("date", DateType(), nullable=False),
     StructField("wilaya_id", IntegerType(), nullable=False),
     StructField("wilaya_name", StringType(), nullable=False),
     StructField("topic_id", StringType(), nullable=True),
@@ -27,8 +27,6 @@ posts_clean_schema = StructType([
 
 posts_clean_table_properties = {
     "format-version": "2",
-    "write.format.default": "parquet",
-    "write.parquet.compression-codec": "snappy",
 }
 
 posts_clean_partition_spec = ["date"]
@@ -39,11 +37,11 @@ Deduplication applied, timestamps normalized, wilaya names added.
 """
 
 posts_clean_ddl = """
-CREATE TABLE IF NOT EXISTS algblogs_catalog.staged.posts_clean (
+CREATE TABLE IF NOT EXISTS `algblogs_catalog`.`staged`.`posts_clean` (
     post_id STRING NOT NULL,
     user_id STRING NOT NULL,
     created_at TIMESTAMP NOT NULL,
-    date STRING NOT NULL,
+    date DATE NOT NULL,
     wilaya_id INT NOT NULL,
     wilaya_name STRING NOT NULL,
     topic_id STRING,
@@ -59,11 +57,8 @@ CREATE TABLE IF NOT EXISTS algblogs_catalog.staged.posts_clean (
 USING iceberg
 PARTITIONED BY (date)
 TBLPROPERTIES (
-    'format-version' = '2',
-    'write.format.default' = 'parquet',
-    'write.parquet.compression-codec' = 'snappy'
+    'format-version' = '2'
 )
-LOCATION 's3://algblogs-lakehouse-prod/staged/posts_clean/'
 """
 
 # Algeria wilayas reference (1-58)

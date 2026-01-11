@@ -27,7 +27,7 @@ topic_trends_daily_table_properties = {
 topic_trends_daily_partition_spec = ["date"]
 
 topic_trends_daily_ddl = """
-CREATE TABLE IF NOT EXISTS algblogs_catalog.curated.topic_trends_daily (
+CREATE TABLE IF NOT EXISTS `algblogs_catalog`.`curated`.`topic_trends_daily` (
     date STRING NOT NULL,
     topic_id STRING NOT NULL,
     wilaya_id INT,

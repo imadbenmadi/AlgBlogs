@@ -24,7 +24,6 @@ manual_events_raw_schema = StructType([
 manual_events_raw_table_properties = {
     "format-version": "2",
     "write.format.default": "parquet",
-    "write.parquet.compression-codec": "snappy",
 }
 
 manual_events_raw_partition_spec = ["date(start_time)", "event_type"]
@@ -52,7 +51,7 @@ VALID_EVENT_STATUS = [
 ]
 
 manual_events_raw_ddl = """
-CREATE TABLE IF NOT EXISTS algblogs_catalog.raw.manual_events (
+CREATE TABLE IF NOT EXISTS `algblogs_catalog`.`raw`.`manual_events` (
     event_id STRING NOT NULL,
     event_type STRING NOT NULL,
     title STRING NOT NULL,
@@ -70,7 +69,6 @@ PARTITIONED BY (days(start_time), event_type)
 TBLPROPERTIES (
     'format-version' = '2',
     'write.format.default' = 'parquet',
-    'write.parquet.compression-codec' = 'snappy'
 )
 LOCATION 's3://algblogs-lakehouse-prod/raw/manual_events/'
 """

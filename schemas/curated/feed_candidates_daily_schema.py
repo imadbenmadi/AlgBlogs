@@ -2,7 +2,7 @@
 Curated feed candidates daily schema
 """
 from pyspark.sql.types import (
-    StructType, StructField, StringType, DoubleType, ArrayType
+    StructType, StructField, StringType, DoubleType, ArrayType, IntegerType
 )
 
 feed_candidates_daily_schema = StructType([
@@ -27,7 +27,7 @@ feed_candidates_daily_table_properties = {
 feed_candidates_daily_partition_spec = ["date"]
 
 feed_candidates_daily_ddl = """
-CREATE TABLE IF NOT EXISTS algblogs_catalog.curated.feed_candidates_daily (
+CREATE TABLE IF NOT EXISTS `algblogs_catalog`.`curated`.`feed_candidates_daily` (
     date STRING NOT NULL,
     segment_id STRING NOT NULL,
     post_id STRING NOT NULL,
@@ -44,5 +44,3 @@ USING iceberg
 PARTITIONED BY (date)
 LOCATION 's3://algblogs-lakehouse-prod/curated/feed/'
 """
-
-from pyspark.sql.types import IntegerType

@@ -1,4 +1,3 @@
-Below is a **professional, implementation-focused documentation spec** for your system, assuming:
 
 * **Cloud**: AWS
 * **Storage**: Amazon **S3** (medallion: raw/staged/curated)
@@ -679,10 +678,3 @@ Documentation must include:
 * How dashboard and user website consume data products
 * Costs and operational trade-offs
 
----
-
-If you want, I can produce next (still in documentation style, no CV content):
-
-1. A **detailed DAG specification** (task-by-task, inputs/outputs, retries, SLAs)
-2. A **full schema dictionary** for every staged/curated table
-3. A **detailed admin dashboard functional spec** (pages, actions, permissions, data sources)

@@ -32,7 +32,7 @@ comments_enriched_schema = StructType(
 )
 
 comments_enriched_ddl = """
-CREATE TABLE IF NOT EXISTS algblogs_catalog.enriched.comments_enriched (
+CREATE TABLE IF NOT EXISTS `algblogs_catalog`.`enriched`.`comments_enriched` (
     comment_id STRING NOT NULL,
     post_id STRING NOT NULL,
     user_id STRING NOT NULL,

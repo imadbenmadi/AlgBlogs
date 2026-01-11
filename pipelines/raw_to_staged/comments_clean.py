@@ -57,19 +57,57 @@ execution_mode = get_execution_mode()
 
 spark = get_spark_session("Comments Raw to Staged")
 
-# Ensure target table exists
+full_table_name = "`algblogs_catalog`.`staged`.`comments_clean`"
+
+# Ensure target table exists with the expected schema.
+try:
+    from pyspark.sql.types import DateType
+
+    should_recreate = False
+
+    try:
+        ddl = "\n".join(r[0] for r in spark.sql(f"SHOW CREATE TABLE {full_table_name}").collect()).lower()
+        if "using iceberg" not in ddl:
+            should_recreate = True
+    except Exception:
+        pass
+
+    existing_schema = spark.table(full_table_name).schema
+    existing_date_type = next((f.dataType for f in existing_schema.fields if f.name == "date"), None)
+    if existing_date_type is not None and not isinstance(existing_date_type, DateType):
+        should_recreate = True
+
+    if should_recreate:
+        spark.sql(f"DROP TABLE IF EXISTS {full_table_name}")
+except Exception:
+    pass
+
 spark.sql(comments_clean_ddl)
 
 raw_comments_path = "s3://algblogs-lakehouse-prod/raw/comments/"
 
+
+def _path_exists(path: str) -> bool:
+    if dbutils is None:
+        return True
+    try:
+        dbutils.fs.ls(path)
+        return True
+    except Exception:
+        return False
+
 # COMMAND ----------
 
 try:
-    df_raw = (
-        spark.read.format("json")
-        .schema(comments_raw_schema)
-        .load(raw_comments_path)
-    )
+    if not _path_exists(raw_comments_path):
+        print(f"No raw comments found at {raw_comments_path}; continuing with 0 records.")
+        df_raw = spark.createDataFrame([], comments_raw_schema)
+    else:
+        df_raw = (
+            spark.read.format("json")
+            .schema(comments_raw_schema)
+            .load(raw_comments_path)
+        )
 
     if execution_mode == "daily":
         df_raw = df_raw.filter(to_date(col("created_at")) == execution_date)

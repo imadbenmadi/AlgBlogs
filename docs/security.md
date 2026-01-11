@@ -53,6 +53,22 @@ This document outlines the security architecture, controls, and best practices f
 
 ### Access Control
 
+#### Unity Catalog (Serverless) Data Access
+
+When running on **Databricks Serverless**, access to S3 paths is controlled by **Unity Catalog**:
+
+-   Any direct access to `s3://...` paths must be covered by a UC **External Location** (backed by a **Storage Credential**).
+-   IAM permissions alone are not sufficient if UC does not have an external location that is a parent of the path.
+-   Typical failure mode is:
+    -   `[NO_PARENT_EXTERNAL_LOCATION_FOR_PATH] No parent external location was found for path 's3://...'.`
+
+Operationally, this means the lakehouse bucket (e.g. `s3://algblogs-lakehouse-prod/`) must be registered as an external location, and the job principal must be granted:
+
+-   `READ FILES`, `WRITE FILES`
+-   `CREATE EXTERNAL TABLE`
+
+See [infrastructure/databricks/uc_external_location_setup.sql](../infrastructure/databricks/uc_external_location_setup.sql) for the setup template.
+
 #### IAM Roles & Policies
 
 **Databricks Role:**

@@ -26,7 +26,7 @@ moderation_flags_table_properties = {
 moderation_flags_partition_spec = ["date", "decision"]
 
 moderation_flags_ddl = """
-CREATE TABLE IF NOT EXISTS algblogs_catalog.curated.moderation_flags (
+CREATE TABLE IF NOT EXISTS `algblogs_catalog`.`curated`.`moderation_flags` (
     date STRING NOT NULL,
     content_type STRING NOT NULL,
     content_id STRING NOT NULL,

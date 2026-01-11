@@ -24,7 +24,6 @@ posts_raw_schema = StructType([
 posts_raw_table_properties = {
     "format-version": "2",
     "write.format.default": "parquet",
-    "write.parquet.compression-codec": "snappy",
 }
 
 # Partitioning spec
@@ -39,7 +38,7 @@ Immutable, append-only table.
 
 # Example DDL for creating table
 posts_raw_ddl = """
-CREATE TABLE IF NOT EXISTS algblogs_catalog.raw.posts (
+CREATE TABLE IF NOT EXISTS `algblogs_catalog`.`raw`.`posts` (
     post_id STRING NOT NULL,
     user_id STRING NOT NULL,
     created_at TIMESTAMP NOT NULL,
@@ -57,7 +56,6 @@ PARTITIONED BY (days(created_at))
 TBLPROPERTIES (
     'format-version' = '2',
     'write.format.default' = 'parquet',
-    'write.parquet.compression-codec' = 'snappy'
 )
 LOCATION 's3://algblogs-lakehouse-prod/raw/posts/'
 """

@@ -1,6 +1,35 @@
 # AlgBlogs Infrastructure - Terraform
 
 This directory contains Terraform configurations for provisioning AWS infrastructure for the AlgBlogs Intelligence Platform.
+Short, clear, no fluff.
+
+### Why Terraform is used
+
+-   **Create cloud resources automatically**
+-   **Make infrastructure reproducible**
+-   **Avoid clicking in AWS console like a monkey**
+
+Example things Terraform creates:
+
+-   AWS S3 buckets
+-   EC2 instances
+-   IAM roles
+-   Databricks workspaces
+-   Networking (VPC, subnets)
+
+All defined as **code**.
+
+### One-sentence summary
+
+> Terraform is used to **build the cloud itself using code**, not to process data and not using Python.
+
+---
+
+---
+
+---
+
+---
 
 ## Resources Managed
 
