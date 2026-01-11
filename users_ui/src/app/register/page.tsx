@@ -13,7 +13,16 @@ const schema = z.object({
     identifier: z
         .string()
         .min(3, "Enter an email or phone")
-        .transform((v) => v.trim()),
+        .transform((v) => v.trim())
+        .refine(
+            (v) => {
+                if (v.includes("@")) {
+                    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+                }
+                return /^\+?[0-9]{8,15}$/.test(v);
+            },
+            { message: "Enter a valid email or phone" }
+        ),
     username: z.string().min(3, "Username must be at least 3 characters"),
     password: z.string().min(6, "Password must be at least 6 characters"),
     wilaya_id: z.coerce.number().int().min(1).max(58),

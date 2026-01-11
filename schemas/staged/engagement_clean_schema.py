@@ -1,22 +1,47 @@
 """
 Staged engagement events clean schema definition
 """
-from pyspark.sql.types import (
-    StructType, StructField, StringType, TimestampType, IntegerType, MapType, DateType
-)
+try:
+    from pyspark.sql.types import (
+        StructType, StructField, StringType, TimestampType, IntegerType, MapType, DateType
+    )
+except Exception:  # pragma: no cover
+    StructType = None  # type: ignore
+    StructField = None  # type: ignore
+    StringType = None  # type: ignore
+    TimestampType = None  # type: ignore
+    IntegerType = None  # type: ignore
+    MapType = None  # type: ignore
+    DateType = None  # type: ignore
 
-engagement_clean_schema = StructType([
-    StructField("event_id", StringType(), nullable=False),
-    StructField("event_type", StringType(), nullable=False),
-    StructField("post_id", StringType(), nullable=False),
-    StructField("user_id", StringType(), nullable=False),
-    StructField("created_at", TimestampType(), nullable=False),
-    StructField("date", DateType(), nullable=False),
-    StructField("wilaya_id", IntegerType(), nullable=False),
-    StructField("wilaya_name", StringType(), nullable=False),
-    StructField("metadata", MapType(StringType(), StringType()), nullable=True),
-    StructField("processing_timestamp", TimestampType(), nullable=False),
-])
+# Column list (pure Python) so non-Spark services (API) can import this module.
+ENGAGEMENT_CLEAN_COLUMNS = [
+    "event_id",
+    "event_type",
+    "post_id",
+    "user_id",
+    "created_at",
+    "date",
+    "wilaya_id",
+    "wilaya_name",
+    "metadata",
+    "processing_timestamp",
+]
+
+engagement_clean_schema = None
+if StructType is not None:
+    engagement_clean_schema = StructType([
+        StructField("event_id", StringType(), nullable=False),
+        StructField("event_type", StringType(), nullable=False),
+        StructField("post_id", StringType(), nullable=False),
+        StructField("user_id", StringType(), nullable=False),
+        StructField("created_at", TimestampType(), nullable=False),
+        StructField("date", DateType(), nullable=False),
+        StructField("wilaya_id", IntegerType(), nullable=False),
+        StructField("wilaya_name", StringType(), nullable=False),
+        StructField("metadata", MapType(StringType(), StringType()), nullable=True),
+        StructField("processing_timestamp", TimestampType(), nullable=False),
+    ])
 
 engagement_clean_table_properties = {
     "format-version": "2",

@@ -4,16 +4,19 @@ import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import {
     Heart,
+    ThumbsDown,
     MessageCircle,
     Eye,
     Share2,
+    Flag,
     MapPin,
     TrendingUp,
 } from "lucide-react";
 import { FeedPost } from "@/types";
 import { WILAYAS } from "@/types";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useInView } from "react-intersection-observer";
+import { engagementApi } from "@/lib/api";
 
 interface PostCardProps {
     post: FeedPost;
@@ -39,6 +42,59 @@ export function PostCard({ post, onView }: PostCardProps) {
     const timeAgo = formatDistanceToNow(new Date(post.created_at), {
         addSuffix: true,
     });
+
+    const [localUpvotes, setLocalUpvotes] = useState<number | null>(null);
+    const [actionError, setActionError] = useState<string | null>(null);
+
+    const displayedUpvotes = useMemo(() => {
+        if (localUpvotes != null) return localUpvotes;
+        return post.metrics?.upvotes || 0;
+    }, [localUpvotes, post.metrics?.upvotes]);
+
+    const requireAuthOrRedirect = (): boolean => {
+        if (typeof window === "undefined") return false;
+        const token = localStorage.getItem("auth_token");
+        if (token) return true;
+        const next = window.location.pathname + window.location.search;
+        window.location.href = `/login?next=${encodeURIComponent(next)}`;
+        return false;
+    };
+
+    const onUpvoteClick = async () => {
+        setActionError(null);
+        if (!requireAuthOrRedirect()) return;
+        try {
+            await engagementApi.upvote(post.post_id);
+            setLocalUpvotes(displayedUpvotes + 1);
+        } catch (e: any) {
+            setActionError(e?.response?.data?.detail || "Failed to upvote");
+        }
+    };
+
+    const onReportClick = async () => {
+        setActionError(null);
+        if (!requireAuthOrRedirect()) return;
+        const reason =
+            typeof window !== "undefined"
+                ? window.prompt("Report reason?", "Inappropriate")
+                : "Inappropriate";
+        if (!reason) return;
+        try {
+            await engagementApi.report(post.post_id, reason);
+        } catch (e: any) {
+            setActionError(e?.response?.data?.detail || "Failed to report");
+        }
+    };
+
+    const onDownvoteClick = async () => {
+        setActionError(null);
+        if (!requireAuthOrRedirect()) return;
+        try {
+            await engagementApi.downvote(post.post_id);
+        } catch (e: any) {
+            setActionError(e?.response?.data?.detail || "Failed to downvote");
+        }
+    };
 
     return (
         <article
@@ -77,7 +133,7 @@ export function PostCard({ post, onView }: PostCardProps) {
                 </div>
 
                 {/* Content */}
-                <Link href={`/posts/${post.post_id}`}>
+                <Link href={`/posts/${encodeURIComponent(post.post_id)}`}>
                     <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2 hover:text-primary-500 transition">
                         {post.title}
                     </h3>
@@ -103,15 +159,26 @@ export function PostCard({ post, onView }: PostCardProps) {
                 {/* Footer Actions */}
                 <div className="flex items-center justify-between pt-4 border-t border-gray-200 dark:border-gray-700">
                     <div className="flex items-center space-x-6">
-                        <button className="flex items-center space-x-2 text-gray-500 dark:text-gray-400 hover:text-red-500 transition">
+                        <button
+                            onClick={onUpvoteClick}
+                            className="flex items-center space-x-2 text-gray-500 dark:text-gray-400 hover:text-red-500 transition"
+                        >
                             <Heart className="w-5 h-5" />
-                            <span className="text-sm">
-                                {post.metrics?.upvotes || 0}
-                            </span>
+                            <span className="text-sm">{displayedUpvotes}</span>
+                        </button>
+
+                        <button
+                            onClick={onDownvoteClick}
+                            className="flex items-center space-x-2 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition"
+                            title="Downvote"
+                        >
+                            <ThumbsDown className="w-5 h-5" />
                         </button>
 
                         <Link
-                            href={`/posts/${post.post_id}#comments`}
+                            href={`/posts/${encodeURIComponent(
+                                post.post_id
+                            )}#comments`}
                             className="flex items-center space-x-2 text-gray-500 dark:text-gray-400 hover:text-primary-500 transition"
                         >
                             <MessageCircle className="w-5 h-5" />
@@ -128,10 +195,28 @@ export function PostCard({ post, onView }: PostCardProps) {
                         </div>
                     </div>
 
-                    <button className="text-gray-500 dark:text-gray-400 hover:text-primary-500 transition">
-                        <Share2 className="w-5 h-5" />
-                    </button>
+                    <div className="flex items-center gap-3">
+                        <button
+                            onClick={onReportClick}
+                            className="text-gray-500 dark:text-gray-400 hover:text-red-500 transition"
+                            title="Report"
+                        >
+                            <Flag className="w-5 h-5" />
+                        </button>
+                        <button
+                            className="text-gray-500 dark:text-gray-400 hover:text-primary-500 transition"
+                            title="Share"
+                        >
+                            <Share2 className="w-5 h-5" />
+                        </button>
+                    </div>
                 </div>
+
+                {actionError ? (
+                    <div className="mt-3 text-sm text-red-600 dark:text-red-300">
+                        {actionError}
+                    </div>
+                ) : null}
             </div>
         </article>
     );

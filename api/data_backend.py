@@ -3,12 +3,29 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date as date_type
 from datetime import datetime, timezone
+import io
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 import json
 import os
+import sys
 import uuid
 from urllib.parse import urlparse
+
+
+# Allow importing shared modules (e.g., schemas/) when running with cwd=api.
+REPO_ROOT = str(Path(__file__).resolve().parents[1])
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+
+try:
+    from schemas.staged.posts_clean_schema import POSTS_CLEAN_COLUMNS
+except Exception:
+    POSTS_CLEAN_COLUMNS = None
+
+STAGED_POST_API_COLUMNS = ["post_id", "user_id", "wilaya_id", "topic_id", "language", "title", "body"]
+if isinstance(POSTS_CLEAN_COLUMNS, list) and POSTS_CLEAN_COLUMNS:
+    STAGED_POST_API_COLUMNS = [c for c in STAGED_POST_API_COLUMNS if c in POSTS_CLEAN_COLUMNS]
 
 
 def _utc_now() -> datetime:
@@ -46,6 +63,9 @@ class DataBackend:
         page: int,
         page_size: int,
         wilaya_id: Optional[int] = None,
+        topic_id: Optional[str] = None,
+        user_id: Optional[str] = None,
+        q: Optional[str] = None,
         for_date: Optional[str] = None,
     ) -> Tuple[List[Dict[str, Any]], int]:
         raise NotImplementedError
@@ -101,6 +121,9 @@ class DatabricksSqlConfig:
 class DatabricksSqlBackend(DataBackend):
     def __init__(self, config: DatabricksSqlConfig):
         self._config = config
+        self._s3 = None
+        self._s3_bucket = os.getenv("ALGBLOGS_S3_BUCKET", "algblogs-lakehouse-prod")
+        self._s3_region = os.getenv("AWS_REGION", "eu-central-1")
 
     def _connect(self):
         import importlib
@@ -120,16 +143,292 @@ class DatabricksSqlBackend(DataBackend):
                     return []
                 return _row_dicts(cursor)
 
+    def _table_exists(self, full_name: str) -> bool:
+        """Best-effort existence check for a fully-qualified table name."""
+        parts = [p.strip("`") for p in full_name.split(".")]
+        if len(parts) != 3:
+            return False
+
+        catalog, schema, table = parts
+        try:
+            rows = self._query(
+                f"SHOW TABLES IN `{catalog}`.`{schema}` LIKE ?",
+                [table],
+            )
+            return any(
+                str(r.get("tableName") or r.get("table_name") or "").lower() == table.lower() for r in rows
+            )
+        except Exception:
+            return False
+
+    def _get_s3_client(self):
+        if self._s3 is not None:
+            return self._s3
+
+        try:
+            import boto3  # type: ignore
+
+            aws_access_key_id = os.getenv("AWS_ACCESS_KEY_ID")
+            aws_secret_access_key = os.getenv("AWS_SECRET_ACCESS_KEY")
+            kwargs: Dict[str, Any] = {"region_name": self._s3_region}
+            if aws_access_key_id and aws_secret_access_key:
+                kwargs.update(
+                    {
+                        "aws_access_key_id": aws_access_key_id,
+                        "aws_secret_access_key": aws_secret_access_key,
+                    }
+                )
+            self._s3 = boto3.client("s3", **kwargs)
+            return self._s3
+        except Exception:
+            self._s3 = None
+            return None
+
+    def _read_s3_jsonl_records(self, prefix: str, *, max_objects: int = 5, max_records: int = 50000) -> List[Dict[str, Any]]:
+        s3 = self._get_s3_client()
+        if s3 is None:
+            return []
+
+        try:
+            resp = s3.list_objects_v2(Bucket=self._s3_bucket, Prefix=prefix)
+            contents = resp.get("Contents") or []
+            contents = sorted(contents, key=lambda x: x.get("LastModified"), reverse=True)
+        except Exception:
+            return []
+
+        out: List[Dict[str, Any]] = []
+        for obj in contents[:max_objects]:
+            key = obj.get("Key")
+            if not key:
+                continue
+            try:
+                body = s3.get_object(Bucket=self._s3_bucket, Key=key)["Body"].read()
+                # JSONL is UTF-8; tolerate BOM/oddities.
+                text = body.decode("utf-8", errors="replace")
+                for line in io.StringIO(text):
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        out.append(json.loads(line))
+                    except Exception:
+                        continue
+                    if len(out) >= max_records:
+                        return out
+            except Exception:
+                continue
+        return out
+
+    def _feed_from_s3_raw(
+        self,
+        *,
+        page: int,
+        page_size: int,
+        wilaya_id: Optional[int],
+        topic_id: Optional[str] = None,
+        user_id: Optional[str] = None,
+        q: Optional[str] = None,
+    ) -> Tuple[List[Dict[str, Any]], int]:
+        records = self._read_s3_jsonl_records("raw/posts/", max_objects=10, max_records=200000)
+        if wilaya_id is not None:
+            records = [r for r in records if _safe_int(r.get("wilaya_id"), -1) == wilaya_id]
+
+        if topic_id is not None:
+            records = [r for r in records if str(r.get("topic_id") or "") == str(topic_id)]
+
+        if user_id is not None:
+            records = [r for r in records if str(r.get("user_id") or "") == str(user_id)]
+
+        if q:
+            ql = str(q).lower()
+            records = [
+                r
+                for r in records
+                if ql in str(r.get("title") or "").lower() or ql in str(r.get("body") or "").lower()
+            ]
+
+        records = sorted(records, key=lambda r: str(r.get("created_at") or ""), reverse=True)
+        total = len(records)
+        offset = max(page - 1, 0) * page_size
+        page_rows = records[offset : offset + page_size]
+
+        post_ids = [str(r.get("post_id") or r.get("id") or "") for r in page_rows]
+        metrics_by_post = self._metrics_from_s3_raw(post_ids)
+
+        items: List[Dict[str, Any]] = []
+        for r in page_rows:
+            pid = str(r.get("post_id") or r.get("id") or "")
+            items.append(
+                {
+                    "post_id": pid,
+                    "user_id": r.get("user_id"),
+                    "created_at": r.get("created_at"),
+                    "wilaya_id": r.get("wilaya_id"),
+                    "topic_id": r.get("topic_id"),
+                    "language": r.get("language"),
+                    "title": r.get("title"),
+                    "body": r.get("body"),
+                    "feed_score": 0.0,
+                    "reason_codes": ["s3_raw_fallback"],
+                    "metrics": metrics_by_post.get(pid, {"views": 0, "upvotes": 0, "comments": 0}),
+                }
+            )
+        return items, total
+
+    def _metrics_from_s3_raw(self, post_ids: List[str]) -> Dict[str, Dict[str, int]]:
+        ids = {str(pid) for pid in post_ids if str(pid)}
+        if not ids:
+            return {}
+
+        views: Dict[str, int] = {pid: 0 for pid in ids}
+        up: Dict[str, int] = {pid: 0 for pid in ids}
+        down: Dict[str, int] = {pid: 0 for pid in ids}
+        comments: Dict[str, int] = {pid: 0 for pid in ids}
+
+        events = self._read_s3_jsonl_records("raw/engagement_events/", max_objects=25, max_records=200000)
+        for e in events:
+            pid = str(e.get("post_id") or "")
+            if pid not in ids:
+                continue
+            et = str(e.get("event_type") or "")
+            if et == "view":
+                views[pid] = views.get(pid, 0) + 1
+            elif et == "upvote":
+                up[pid] = up.get(pid, 0) + 1
+            elif et == "downvote":
+                down[pid] = down.get(pid, 0) + 1
+
+        comment_records = self._read_s3_jsonl_records("raw/comments/", max_objects=25, max_records=200000)
+        for c in comment_records:
+            pid = str(c.get("post_id") or "")
+            if pid not in ids:
+                continue
+            comments[pid] = comments.get(pid, 0) + 1
+
+        out: Dict[str, Dict[str, int]] = {}
+        for pid in ids:
+            net_up = max(up.get(pid, 0) - down.get(pid, 0), 0)
+            out[pid] = {
+                "views": int(views.get(pid, 0)),
+                "upvotes": int(net_up),
+                "comments": int(comments.get(pid, 0)),
+            }
+        return out
+
+    def _get_post_from_s3_raw(self, post_id: str) -> Optional[Dict[str, Any]]:
+        records = self._read_s3_jsonl_records("raw/posts/", max_objects=25, max_records=200000)
+        for r in records:
+            rid = str(r.get("post_id") or r.get("id") or "")
+            if rid == post_id:
+                metrics = self._metrics_from_s3_raw([rid]).get(rid, {"views": 0, "upvotes": 0, "comments": 0})
+                return {
+                    "post_id": rid,
+                    "user_id": r.get("user_id"),
+                    "title": r.get("title"),
+                    "body": r.get("body"),
+                    "created_at": r.get("created_at"),
+                    "wilaya_id": r.get("wilaya_id"),
+                    "topic_id": r.get("topic_id"),
+                    "language": r.get("language"),
+                    "metrics": metrics,
+                    "reason_codes": ["s3_raw_fallback"],
+                }
+        return None
+
+    def _get_comments_from_s3_raw(self, post_id: str) -> List[Dict[str, Any]]:
+        records = self._read_s3_jsonl_records("raw/comments/", max_objects=25, max_records=200000)
+        out: List[Dict[str, Any]] = []
+        for r in records:
+            if str(r.get("post_id") or "") != post_id:
+                continue
+            out.append(
+                {
+                    "comment_id": r.get("comment_id") or r.get("id"),
+                    "post_id": r.get("post_id"),
+                    "user_id": r.get("user_id"),
+                    "body": r.get("body"),
+                    "created_at": r.get("created_at"),
+                }
+            )
+        out.sort(key=lambda x: str(x.get("created_at") or ""))
+        return out
+
     def get_feed(
         self,
         *,
         page: int,
         page_size: int,
         wilaya_id: Optional[int] = None,
+        topic_id: Optional[str] = None,
+        user_id: Optional[str] = None,
+        q: Optional[str] = None,
         for_date: Optional[str] = None,
     ) -> Tuple[List[Dict[str, Any]], int]:
         feed_date = for_date or _today_utc_iso()
         offset = max(page - 1, 0) * page_size
+
+        curated_feed = "algblogs_catalog.curated.feed_candidates_daily"
+        staged_posts = "algblogs_catalog.staged.posts_clean"
+
+        # If curated feed table isn't present yet, fall back to staged posts.
+        if not self._table_exists(curated_feed):
+            where_parts = ["1=1"]
+            params: List[Any] = []
+            if wilaya_id is not None:
+                where_parts.append("wilaya_id = ?")
+                params.append(wilaya_id)
+            if topic_id is not None:
+                where_parts.append("topic_id = ?")
+                params.append(topic_id)
+            if user_id is not None:
+                where_parts.append("user_id = ?")
+                params.append(user_id)
+            if q:
+                where_parts.append("(lower(title) LIKE ? OR lower(body) LIKE ?)")
+                ql = f"%{str(q).lower()}%"
+                params.extend([ql, ql])
+            where_sql = " AND ".join(where_parts)
+
+            total_row = self._query(
+                f"SELECT COUNT(1) AS total FROM {staged_posts} WHERE {where_sql}",
+                params,
+            )
+            total = _safe_int(total_row[0]["total"], 0) if total_row else 0
+
+            if total == 0:
+                s3_items, s3_total = self._feed_from_s3_raw(
+                    page=page,
+                    page_size=page_size,
+                    wilaya_id=wilaya_id,
+                    topic_id=topic_id,
+                    user_id=user_id,
+                    q=q,
+                )
+                if s3_total > 0:
+                    return s3_items, s3_total
+
+            staged_select_cols = ",\n                  ".join(STAGED_POST_API_COLUMNS)
+
+            rows = self._query(
+                f"""
+                SELECT
+                  {staged_select_cols},
+                  CAST(created_at AS STRING) AS created_at
+                FROM {staged_posts}
+                WHERE {where_sql}
+                ORDER BY created_at DESC
+                LIMIT ? OFFSET ?
+                """,
+                [*params, page_size, offset],
+            )
+
+            post_ids = [r["post_id"] for r in rows]
+            metrics_by_post = self._get_metrics(post_ids)
+            for r in rows:
+                r["feed_score"] = 0.0
+                r["reason_codes"] = ["staged_fallback"]
+                r["metrics"] = metrics_by_post.get(r["post_id"], {"views": 0, "upvotes": 0, "comments": 0})
+            return rows, total
 
         where_parts = ["f.date = ?"]
         params: List[Any] = [feed_date]
@@ -139,6 +438,19 @@ class DatabricksSqlBackend(DataBackend):
         if wilaya_id is not None:
             where_parts.append("f.segment_id LIKE ?")
             params.append(f"{wilaya_id}:%")
+
+        if topic_id is not None:
+            where_parts.append("p.topic_id = ?")
+            params.append(topic_id)
+
+        if user_id is not None:
+            where_parts.append("p.user_id = ?")
+            params.append(user_id)
+
+        if q:
+            where_parts.append("(lower(p.title) LIKE ? OR lower(p.body) LIKE ?)")
+            ql = f"%{str(q).lower()}%"
+            params.extend([ql, ql])
 
         where_sql = " AND ".join(where_parts)
 
@@ -236,6 +548,68 @@ class DatabricksSqlBackend(DataBackend):
     ) -> List[Dict[str, Any]]:
         trends_date = for_date or _today_utc_iso()
 
+        curated_trends = "algblogs_catalog.curated.topic_trends_daily"
+        staged_posts = "algblogs_catalog.staged.posts_clean"
+
+        if not self._table_exists(curated_trends):
+            # Fallback: compute from staged posts frequency.
+            where_parts = ["1=1"]
+            params: List[Any] = []
+            if wilaya_id is not None:
+                where_parts.append("wilaya_id = ?")
+                params.append(wilaya_id)
+            where_sql = " AND ".join(where_parts)
+            rows = self._query(
+                f"""
+                SELECT
+                  topic_id,
+                  COUNT(1) AS post_count
+                FROM {staged_posts}
+                WHERE {where_sql}
+                GROUP BY topic_id
+                ORDER BY post_count DESC
+                LIMIT ?
+                """,
+                [*params, limit],
+            )
+
+            if not rows:
+                # Second fallback: raw posts from S3.
+                records = self._read_s3_jsonl_records("raw/posts/", max_objects=10, max_records=200000)
+                if wilaya_id is not None:
+                    records = [r for r in records if _safe_int(r.get("wilaya_id"), -1) == wilaya_id]
+                counts: Dict[Any, int] = {}
+                for r in records:
+                    tid = r.get("topic_id")
+                    if tid is None:
+                        continue
+                    counts[tid] = counts.get(tid, 0) + 1
+                top = sorted(counts.items(), key=lambda kv: kv[1], reverse=True)[:limit]
+                return [
+                    {
+                        "topic_id": tid,
+                        "topic_name": tid,
+                        "trend_score": float(cnt),
+                        "trend_type": "organic",
+                        "post_count": int(cnt),
+                        "wilaya_id": wilaya_id,
+                    }
+                    for tid, cnt in top
+                ]
+            out = []
+            for r in rows:
+                out.append(
+                    {
+                        "topic_id": r.get("topic_id"),
+                        "topic_name": r.get("topic_id"),
+                        "trend_score": float(r.get("post_count") or 0),
+                        "trend_type": "organic",
+                        "post_count": int(r.get("post_count") or 0),
+                        "wilaya_id": wilaya_id,
+                    }
+                )
+            return out
+
         where_parts = ["date = ?"]
         params: List[Any] = [trends_date]
         if wilaya_id is not None:
@@ -263,45 +637,53 @@ class DatabricksSqlBackend(DataBackend):
         return rows
 
     def get_post(self, *, post_id: str) -> Optional[Dict[str, Any]]:
-        rows = self._query(
-            """
-            SELECT
-              post_id,
-              user_id,
-              title,
-              body,
-              CAST(created_at AS STRING) AS created_at,
-              wilaya_id,
-              topic_id,
-              language
-            FROM algblogs_catalog.staged.posts_clean
-            WHERE post_id = ?
-            LIMIT 1
-            """,
-            [post_id],
-        )
-        if not rows:
-            return None
-        post = rows[0]
-        post["metrics"] = self._get_metrics([post_id]).get(post_id, {"views": 0, "upvotes": 0, "comments": 0})
-        return post
+        try:
+            rows = self._query(
+                """
+                SELECT
+                  post_id,
+                  user_id,
+                  title,
+                  body,
+                  CAST(created_at AS STRING) AS created_at,
+                  wilaya_id,
+                  topic_id,
+                  language
+                FROM algblogs_catalog.staged.posts_clean
+                WHERE post_id = ?
+                LIMIT 1
+                """,
+                [post_id],
+            )
+            if rows:
+                post = rows[0]
+                post["metrics"] = self._get_metrics([post_id]).get(post_id, {"views": 0, "upvotes": 0, "comments": 0})
+                return post
+        except Exception:
+            pass
+
+        # Fallback: allow post details even if pipeline tables aren't ready yet.
+        return self._get_post_from_s3_raw(post_id)
 
     def get_comments(self, *, post_id: str) -> List[Dict[str, Any]]:
-        rows = self._query(
-            """
-            SELECT
-              comment_id,
-              post_id,
-              user_id,
-              body,
-              CAST(created_at AS STRING) AS created_at
-            FROM algblogs_catalog.staged.comments_clean
-            WHERE post_id = ?
-            ORDER BY created_at ASC
-            """,
-            [post_id],
-        )
-        return rows
+                try:
+                        rows = self._query(
+                                """
+                                SELECT
+                                    comment_id,
+                                    post_id,
+                                    user_id,
+                                    body,
+                                    CAST(created_at AS STRING) AS created_at
+                                FROM algblogs_catalog.staged.comments_clean
+                                WHERE post_id = ?
+                                ORDER BY created_at ASC
+                                """,
+                                [post_id],
+                        )
+                        return rows
+                except Exception:
+                        return self._get_comments_from_s3_raw(post_id)
 
     def create_post(self, *, user: Dict[str, Any], payload: Dict[str, Any]) -> Dict[str, Any]:
         # API writes raw events; pipeline will pick up.
@@ -320,25 +702,28 @@ class DatabricksSqlBackend(DataBackend):
     ) -> Dict[str, Any]:
         raise NotImplementedError("Writes should go to raw storage; use LocalSeedBackend or S3 writer.")
 
-        def get_pipeline_runs(self, *, limit: int = 20) -> List[Dict[str, Any]]:
-                rows = self._query(
-                        """
-                        SELECT
-                            run_id,
-                            pipeline_name,
-                            status,
-                            CAST(start_time AS STRING) AS start_time,
-                            CASE
-                                WHEN end_time IS NULL THEN NULL
-                                ELSE (unix_timestamp(end_time) - unix_timestamp(start_time))
-                            END AS duration_seconds
-                        FROM algblogs_catalog.metadata.pipeline_runs
-                        ORDER BY start_time DESC
-                        LIMIT ?
-                        """,
-                        [limit],
-                )
-                return rows
+    def get_pipeline_runs(self, *, limit: int = 20) -> List[Dict[str, Any]]:
+        try:
+            rows = self._query(
+                """
+                SELECT
+                    run_id,
+                    pipeline_name,
+                    status,
+                    CAST(start_time AS STRING) AS start_time,
+                    CASE
+                        WHEN end_time IS NULL THEN NULL
+                        ELSE (unix_timestamp(end_time) - unix_timestamp(start_time))
+                    END AS duration_seconds
+                FROM algblogs_catalog.metadata.pipeline_runs
+                ORDER BY start_time DESC
+                LIMIT ?
+                """,
+                [limit],
+            )
+            return rows
+        except Exception:
+            return []
 
 
 class LocalSeedBackend(DataBackend):
@@ -363,18 +748,70 @@ class LocalSeedBackend(DataBackend):
         key = f"{_utc_now().strftime('%Y%m%dT%H%M%S')}_{uuid.uuid4().hex}.jsonl"
         (folder / key).write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
 
+    def _metrics_from_raw(self, post_ids: List[str]) -> Dict[str, Dict[str, int]]:
+        ids = {str(pid) for pid in post_ids if str(pid)}
+        if not ids:
+            return {}
+
+        views: Dict[str, int] = {pid: 0 for pid in ids}
+        up: Dict[str, int] = {pid: 0 for pid in ids}
+        down: Dict[str, int] = {pid: 0 for pid in ids}
+        comments: Dict[str, int] = {pid: 0 for pid in ids}
+
+        for e in self._iter_jsonl(self._root / "raw" / "engagement_events"):
+            pid = str(e.get("post_id") or "")
+            if pid not in ids:
+                continue
+            et = str(e.get("event_type") or "")
+            if et == "view":
+                views[pid] = views.get(pid, 0) + 1
+            elif et == "upvote":
+                up[pid] = up.get(pid, 0) + 1
+            elif et == "downvote":
+                down[pid] = down.get(pid, 0) + 1
+
+        for c in self._iter_jsonl(self._root / "raw" / "comments"):
+            pid = str(c.get("post_id") or "")
+            if pid not in ids:
+                continue
+            comments[pid] = comments.get(pid, 0) + 1
+
+        out: Dict[str, Dict[str, int]] = {}
+        for pid in ids:
+            net_up = max(up.get(pid, 0) - down.get(pid, 0), 0)
+            out[pid] = {
+                "views": int(views.get(pid, 0)),
+                "upvotes": int(net_up),
+                "comments": int(comments.get(pid, 0)),
+            }
+        return out
+
     def get_feed(
         self,
         *,
         page: int,
         page_size: int,
         wilaya_id: Optional[int] = None,
+        topic_id: Optional[str] = None,
+        user_id: Optional[str] = None,
+        q: Optional[str] = None,
         for_date: Optional[str] = None,
     ) -> Tuple[List[Dict[str, Any]], int]:
         # Best-effort: return raw posts sorted by created_at desc.
         posts = list(self._iter_jsonl(self._root / "raw" / "posts"))
         if wilaya_id is not None:
             posts = [p for p in posts if _safe_int(p.get("wilaya_id"), -1) == wilaya_id]
+        if topic_id is not None:
+            posts = [p for p in posts if str(p.get("topic_id") or "") == str(topic_id)]
+        if user_id is not None:
+            posts = [p for p in posts if str(p.get("user_id") or "") == str(user_id)]
+        if q:
+            ql = str(q).lower()
+            posts = [
+                p
+                for p in posts
+                if ql in str(p.get("title") or "").lower() or ql in str(p.get("body") or "").lower()
+            ]
 
         def _created(v: Any) -> float:
             try:
@@ -386,8 +823,14 @@ class LocalSeedBackend(DataBackend):
         total = len(posts)
         start = max(page - 1, 0) * page_size
         end = start + page_size
+
+        page_posts = posts[start:end]
+        post_ids = [str(p.get("post_id") or "") for p in page_posts]
+        metrics_by_post = self._metrics_from_raw(post_ids)
+
         items: List[Dict[str, Any]] = []
-        for p in posts[start:end]:
+        for p in page_posts:
+            pid = str(p.get("post_id") or "")
             items.append(
                 {
                     "post_id": p.get("post_id"),
@@ -400,7 +843,7 @@ class LocalSeedBackend(DataBackend):
                     "language": p.get("language"),
                     "feed_score": 0.0,
                     "reason_codes": ["local_seed"],
-                    "metrics": {"views": 0, "upvotes": 0, "comments": 0},
+                    "metrics": metrics_by_post.get(pid, {"views": 0, "upvotes": 0, "comments": 0}),
                 }
             )
         return items, total
@@ -438,6 +881,7 @@ class LocalSeedBackend(DataBackend):
     def get_post(self, *, post_id: str) -> Optional[Dict[str, Any]]:
         for p in self._iter_jsonl(self._root / "raw" / "posts"):
             if str(p.get("post_id")) == post_id:
+                metrics = self._metrics_from_raw([post_id]).get(post_id, {"views": 0, "upvotes": 0, "comments": 0})
                 return {
                     "post_id": p.get("post_id"),
                     "user_id": p.get("user_id"),
@@ -447,7 +891,7 @@ class LocalSeedBackend(DataBackend):
                     "wilaya_id": p.get("wilaya_id"),
                     "topic_id": p.get("topic_id"),
                     "language": p.get("language"),
-                    "metrics": {"views": 0, "upvotes": 0, "comments": 0},
+                    "metrics": metrics,
                 }
         return None
 

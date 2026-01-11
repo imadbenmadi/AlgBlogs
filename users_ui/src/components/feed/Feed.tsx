@@ -16,6 +16,11 @@ export function Feed() {
 
     const handlePostView = async (postId: string) => {
         try {
+            // Do not trigger auth redirects for anonymous browsing.
+            if (typeof window !== "undefined") {
+                const token = localStorage.getItem("auth_token");
+                if (!token) return;
+            }
             await engagementApi.trackView(postId);
         } catch (error) {
             console.error("Failed to track view:", error);

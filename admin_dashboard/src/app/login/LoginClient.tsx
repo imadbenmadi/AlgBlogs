@@ -45,8 +45,8 @@ export default function AdminLoginClient() {
     } = useForm<FormValues>({
         resolver: zodResolver(schema),
         defaultValues: {
-            email: "admin@algblogs.local",
-            password: "",
+            email: "admin@admin.com",
+            password: "admin1234",
         },
     });
 
@@ -128,10 +128,7 @@ export default function AdminLoginClient() {
                     </button>
                 </form>
 
-                <p className="mt-6 text-xs text-gray-500 dark:text-gray-400">
-                    Default credentials are configured via API env vars
-                    `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
-                </p>
+                
             </div>
         </div>
     );

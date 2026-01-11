@@ -2,28 +2,59 @@
 Staged posts clean schema definition
 Cleaned and standardized posts data
 """
-from pyspark.sql.types import (
-    StructType, StructField, StringType, TimestampType,
-    IntegerType, ArrayType, DoubleType, DateType
-)
+try:
+    from pyspark.sql.types import (
+        StructType, StructField, StringType, TimestampType,
+        IntegerType, ArrayType, DoubleType, DateType
+    )
+except Exception:  # pragma: no cover
+    StructType = None  # type: ignore
+    StructField = None  # type: ignore
+    StringType = None  # type: ignore
+    TimestampType = None  # type: ignore
+    IntegerType = None  # type: ignore
+    ArrayType = None  # type: ignore
+    DoubleType = None  # type: ignore
+    DateType = None  # type: ignore
 
-posts_clean_schema = StructType([
-    StructField("post_id", StringType(), nullable=False),
-    StructField("user_id", StringType(), nullable=False),
-    StructField("created_at", TimestampType(), nullable=False),
-    StructField("date", DateType(), nullable=False),
-    StructField("wilaya_id", IntegerType(), nullable=False),
-    StructField("wilaya_name", StringType(), nullable=False),
-    StructField("topic_id", StringType(), nullable=True),
-    StructField("tags", ArrayType(StringType()), nullable=True),
-    StructField("title", StringType(), nullable=False),
-    StructField("body", StringType(), nullable=False),
-    StructField("language", StringType(), nullable=False),
-    StructField("source", StringType(), nullable=False),
-    StructField("content_length", IntegerType(), nullable=False),
-    StructField("word_count", IntegerType(), nullable=False),
-    StructField("processing_timestamp", TimestampType(), nullable=False),
-])
+# Column list (pure Python) so non-Spark services (API) can import this module.
+POSTS_CLEAN_COLUMNS = [
+    "post_id",
+    "user_id",
+    "created_at",
+    "date",
+    "wilaya_id",
+    "wilaya_name",
+    "topic_id",
+    "tags",
+    "title",
+    "body",
+    "language",
+    "source",
+    "content_length",
+    "word_count",
+    "processing_timestamp",
+]
+
+posts_clean_schema = None
+if StructType is not None:
+    posts_clean_schema = StructType([
+        StructField("post_id", StringType(), nullable=False),
+        StructField("user_id", StringType(), nullable=False),
+        StructField("created_at", TimestampType(), nullable=False),
+        StructField("date", DateType(), nullable=False),
+        StructField("wilaya_id", IntegerType(), nullable=False),
+        StructField("wilaya_name", StringType(), nullable=False),
+        StructField("topic_id", StringType(), nullable=True),
+        StructField("tags", ArrayType(StringType()), nullable=True),
+        StructField("title", StringType(), nullable=False),
+        StructField("body", StringType(), nullable=False),
+        StructField("language", StringType(), nullable=False),
+        StructField("source", StringType(), nullable=False),
+        StructField("content_length", IntegerType(), nullable=False),
+        StructField("word_count", IntegerType(), nullable=False),
+        StructField("processing_timestamp", TimestampType(), nullable=False),
+    ])
 
 posts_clean_table_properties = {
     "format-version": "2",

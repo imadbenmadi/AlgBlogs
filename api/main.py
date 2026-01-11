@@ -5,7 +5,6 @@ Complete FastAPI implementation with authentication, data seeding, and full CRUD
 from fastapi import FastAPI, HTTPException, Depends, Query, status, Body, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from pydantic import BaseModel, Field, EmailStr
 from typing import List, Optional, Dict, Any
 from datetime import datetime, date, timedelta
 import os
@@ -16,12 +15,48 @@ import boto3
 import re
 import sqlite3
 import secrets
+import sys
 from pathlib import Path
 
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
 from data_backend import build_backend
+from pipeline_backend import build_airflow_client
+from models import (
+    AdminLoginAnalysis,
+    AdminLoginHistoryItem,
+    AdminLoginRequest,
+    AdminPostSummary,
+    AdminPostUpdate,
+    AdminUserSummary,
+    AdminUserUpdate,
+    AuthResponse,
+    CommentModel,
+    CreateCommentRequest,
+    CreatePostRequest,
+    FeedPostModel,
+    ManualEvent,
+    ManualEventCreate,
+    PaginatedFeedResponse,
+    PostAuthor,
+    PostMetrics,
+    PostModel,
+    ReportRequest,
+    SeedConfig,
+    SeedResponse,
+    User,
+    UserLogin,
+    UserRegister,
+    ModerationReportItem,
+    UpdateMeRequest,
+    ChangePasswordRequest,
+)
+
+# Allow importing shared modules (e.g., schemas/) when running with cwd=api.
+REPO_ROOT = str(Path(__file__).resolve().parents[1])
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
 
 # Initialize FastAPI
 app = FastAPI(
@@ -33,7 +68,18 @@ app = FastAPI(
 # CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        o.strip()
+        for o in os.getenv(
+            "ALGBLOGS_CORS_ORIGINS",
+            "http://localhost:3000,http://localhost:3001,http://127.0.0.1:3000,http://127.0.0.1:3001",
+        ).split(",")
+        if o.strip()
+    ],
+    allow_origin_regex=os.getenv(
+        "ALGBLOGS_CORS_ORIGIN_REGEX",
+        r"^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?$",
+    ),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -68,163 +114,48 @@ DB_PATH = os.getenv(
     str((Path(__file__).parent / "algblogs.db").resolve()),
 )
 
-JWT_SECRET = os.getenv("JWT_SECRET", "algblogs-dev-secret-change-me")
+JWT_SECRET = os.getenv("JWT_SECRET")
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRES_DAYS = int(os.getenv("JWT_EXPIRES_DAYS", "30"))
 
 # NOTE: bcrypt is currently broken in this environment. Use pbkdf2_sha256 for stable hashing.
 pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 
-ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@algblogs.local").strip().lower()
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin1234")
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL").strip().lower()
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD").strip()
 
 # In-memory admin stores
 manual_events_db: Dict[str, Dict[str, Any]] = {}
 
 # Data access (real tables when configured)
 DATA_BACKEND = build_backend()
-
-# ============================================================================
-# MODELS
-# ============================================================================
-
-class UserRegister(BaseModel):
-    email: Optional[EmailStr] = None
-    phone: Optional[str] = None
-    username: str
-    password: str
-    wilaya_id: int = Field(ge=1, le=58)
-
-class UserLogin(BaseModel):
-    email: Optional[EmailStr] = None
-    phone: Optional[str] = None
-    password: str
-
-class User(BaseModel):
-    id: str
-    email: Optional[str] = None
-    phone: Optional[str] = None
-    username: str
-    wilaya_id: int
-    created_at: datetime
-
-class AuthResponse(BaseModel):
-    user: User
-    token: str
-
-class SeedConfig(BaseModel):
-    users: int = Field(default=100, ge=1, le=10000)
-    posts_per_user: int = Field(default=5, ge=1, le=50)
-    comments_per_post: int = Field(default=3, ge=0, le=20)
-    engagement_multiplier: float = Field(default=2.0, ge=0.5, le=10.0)
-
-class SeedResponse(BaseModel):
-    success: bool
-    message: str
-    stats: Dict[str, int]
-    s3_paths: List[str]
-
-
-class PostAuthor(BaseModel):
-    username: str
-    avatar_url: Optional[str] = None
-
-
-class PostMetrics(BaseModel):
-    views: int = 0
-    upvotes: int = 0
-    comments: int = 0
-
-
-class PostModel(BaseModel):
-    post_id: str
-    user_id: str
-    title: str
-    body: str
-    created_at: str
-    wilaya_id: int
-    topic_id: str
-    language: str
-    author: Optional[PostAuthor] = None
-    metrics: Optional[PostMetrics] = None
-    trend_score: Optional[float] = None
-    emotion_scores: Optional[Dict[str, float]] = None
-
-
-class FeedPostModel(PostModel):
-    feed_score: float
-    reason_codes: List[str]
-
-
-class CommentModel(BaseModel):
-    comment_id: str
-    post_id: str
-    user_id: str
-    body: str
-    created_at: str
-    author: Optional[PostAuthor] = None
-
-
-class PaginatedFeedResponse(BaseModel):
-    items: List[FeedPostModel]
-    total: int
-    page: int
-    page_size: int
-    has_more: bool
-
-
-class CreatePostRequest(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
-    body: str = Field(min_length=1, max_length=10000)
-    topic_id: str = Field(min_length=1, max_length=100)
-    language: str = Field(default="en", min_length=2, max_length=5)
-
-
-class CreateCommentRequest(BaseModel):
-    body: str = Field(min_length=1, max_length=2000)
-
-
-class ReportRequest(BaseModel):
-    post_id: str
-    reason: str = Field(min_length=1, max_length=200)
+AIRFLOW = build_airflow_client()
 
 # ============================================================================
 # UTILITIES
 # ============================================================================
 
-WILAYAS = {i: name for i, name in enumerate([
-    "Adrar", "Chlef", "Laghouat", "Oum El Bouaghi", "Batna", "Béjaïa", "Biskra",
-    "Béchar", "Blida", "Bouira", "Tamanrasset", "Tébessa", "Tlemcen", "Tiaret",
-    "Tizi Ouzou", "Algiers", "Djelfa", "Jijel", "Sétif", "Saïda", "Skikda",
-    "Sidi Bel Abbès", "Annaba", "Guelma", "Constantine", "Médéa", "Mostaganem",
-    "M'Sila", "Mascara", "Ouargla", "Oran", "El Bayadh", "Illizi",
-    "Bordj Bou Arréridj", "Boumerdès", "El Tarf", "Tindouf", "Tissemsilt",
-    "El Oued", "Khenchela", "Souk Ahras", "Tipaza", "Mila", "Aïn Defla",
-    "Naâma", "Aïn Témouchent", "Ghardaïa", "Relizane", "Timimoun",
-    "Bordj Badji Mokhtar", "Ouled Djellal", "Béni Abbès", "In Salah",
-    "In Guezzam", "Touggourt", "Djanet", "El M'Ghair", "El Meniaa"
-], start=1)}
+try:
+    from schemas.staged.posts_clean_schema import ALGERIA_WILAYAS as WILAYAS
+except Exception:
+    WILAYAS = {i: name for i, name in enumerate([
+        "Adrar", "Chlef", "Laghouat", "Oum El Bouaghi", "Batna", "Béjaïa", "Biskra",
+        "Béchar", "Blida", "Bouira", "Tamanrasset", "Tébessa", "Tlemcen", "Tiaret",
+        "Tizi Ouzou", "Algiers", "Djelfa", "Jijel", "Sétif", "Saïda", "Skikda",
+        "Sidi Bel Abbès", "Annaba", "Guelma", "Constantine", "Médéa", "Mostaganem",
+        "M'Sila", "Mascara", "Ouargla", "Oran", "El Bayadh", "Illizi",
+        "Bordj Bou Arréridj", "Boumerdès", "El Tarf", "Tindouf", "Tissemsilt",
+        "El Oued", "Khenchela", "Souk Ahras", "Tipaza", "Mila", "Aïn Defla",
+        "Naâma", "Aïn Témouchent", "Ghardaïa", "Relizane", "Timimoun",
+        "Bordj Badji Mokhtar", "Ouled Djellal", "Béni Abbès", "In Salah",
+        "In Guezzam", "Touggourt", "Djanet", "El M'Ghair", "El Meniaa"
+    ], start=1)}
 
 TOPICS = [
     "politics", "education", "health", "technology", "sports", "culture",
     "economy", "environment", "transport", "local_news", "national_news",
     "entertainment", "food", "tourism", "history", "religion", "family", "youth"
 ]
-class ManualEventCreate(BaseModel):
-    event_type: str
-    title: str
-    start_time: datetime
-    end_time: datetime
-    wilaya_id: Optional[int] = Field(default=None, ge=1, le=58)
-    keywords: List[str] = Field(default_factory=list)
-    priority: int = Field(default=3, ge=1, le=10)
-
-
-class ManualEvent(ManualEventCreate):
-    event_id: str
-    created_at: datetime
-
-
 LANGUAGES = ["ar", "fr", "en"]
 
 PHONE_RE = re.compile(r"^\+?[0-9]{8,15}$")
@@ -265,6 +196,71 @@ def _init_db() -> None:
             )
             """
         )
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS post_reports (
+                id TEXT PRIMARY KEY,
+                post_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                reason TEXT,
+                status TEXT NOT NULL DEFAULT 'open',
+                created_at TEXT NOT NULL,
+                resolved_at TEXT,
+                resolved_by TEXT
+            )
+            """
+        )
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS post_overrides (
+                post_id TEXT PRIMARY KEY,
+                title TEXT,
+                body TEXT,
+                topic_id TEXT,
+                language TEXT,
+                status TEXT NOT NULL DEFAULT 'active',
+                updated_at TEXT NOT NULL,
+                updated_by TEXT
+            )
+            """
+        )
+
+
+def _try_get_admin_email(credentials: HTTPAuthorizationCredentials = Depends(security)) -> Optional[str]:
+    if not credentials:
+        return None
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        role = payload.get("role")
+        sub = payload.get("sub")
+        if role == "admin" and isinstance(sub, str) and sub:
+            return sub
+        return None
+    except Exception:
+        return None
+
+
+def _get_post_override(post_id: str) -> Optional[Dict[str, Any]]:
+    _init_db()
+    with _db_connect() as conn:
+        row = conn.execute("SELECT * FROM post_overrides WHERE post_id = ?", (post_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def _apply_post_override(post: Dict[str, Any], override: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    if not override:
+        return post
+    out = dict(post)
+    for key in ("title", "body", "topic_id", "language"):
+        v = override.get(key)
+        if v is not None and str(v) != "":
+            out[key] = v
+    out["moderation_status"] = override.get("status")
+    out["moderation_updated_at"] = override.get("updated_at")
+    return out
 
 
 @app.on_event("startup")
@@ -308,6 +304,122 @@ def _write_raw_jsonl(dataset: str, record: Dict[str, Any]) -> str:
     local_path.parent.mkdir(parents=True, exist_ok=True)
     local_path.write_text(json_data, encoding="utf-8")
     return str(local_path)
+
+
+def _read_recent_raw_jsonl_local(dataset: str, *, max_files: int = 200, max_records: int = 2000) -> List[Dict[str, Any]]:
+    """Read recent raw JSONL records from local_seed/raw/<dataset>/.
+
+    Best-effort utility for immediate UX correctness (showing newly written raw events
+    before pipelines promote them).
+    """
+    try:
+        repo_root = Path(__file__).resolve().parent.parent
+        local_root = Path(os.getenv("LOCAL_SEED_DIR", str(repo_root / "local_seed")))
+        base = local_root / "raw" / dataset
+        if not base.exists():
+            return []
+        files = sorted(base.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)[:max_files]
+        out: List[Dict[str, Any]] = []
+        for p in files:
+            try:
+                for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if not line.strip():
+                        continue
+                    try:
+                        out.append(json.loads(line))
+                        if len(out) >= max_records:
+                            return out
+                    except Exception:
+                        continue
+            except Exception:
+                continue
+        return out
+    except Exception:
+        return []
+
+
+def _read_recent_raw_jsonl_s3(dataset: str, *, max_files: int = 200, max_records: int = 2000) -> List[Dict[str, Any]]:
+    """Read recent raw JSONL records from S3 raw/<dataset>/.
+
+    Used to ensure UX is correct even when the configured backend (e.g., Databricks)
+    does not yet reflect freshly written raw records.
+    """
+    if s3_client is None:
+        return []
+    try:
+        prefix = f"raw/{dataset}/"
+        resp = s3_client.list_objects_v2(Bucket=S3_BUCKET, Prefix=prefix, MaxKeys=max_files)
+        contents = resp.get("Contents") or []
+        # Prefer most recent objects.
+        contents = sorted(contents, key=lambda o: o.get("LastModified") or datetime.min, reverse=True)[:max_files]
+        out: List[Dict[str, Any]] = []
+        for obj in contents:
+            key = obj.get("Key")
+            if not key:
+                continue
+            try:
+                body = s3_client.get_object(Bucket=S3_BUCKET, Key=key)["Body"].read()
+                text = body.decode("utf-8", errors="replace")
+                for line in text.splitlines():
+                    if not line.strip():
+                        continue
+                    try:
+                        out.append(json.loads(line))
+                        if len(out) >= max_records:
+                            return out
+                    except Exception:
+                        continue
+            except Exception:
+                continue
+        return out
+    except Exception:
+        return []
+
+
+def _read_recent_raw_jsonl(dataset: str, *, max_files: int = 200, max_records: int = 2000) -> List[Dict[str, Any]]:
+    # Prefer the same storage backend used for writes.
+    if s3_client is not None:
+        return _read_recent_raw_jsonl_s3(dataset, max_files=max_files, max_records=max_records)
+    return _read_recent_raw_jsonl_local(dataset, max_files=max_files, max_records=max_records)
+
+
+def _raw_comments_for_post(post_id: str, *, max_files: int = 200, max_records: int = 2000) -> List[Dict[str, Any]]:
+    records = _read_recent_raw_jsonl("comments", max_files=max_files, max_records=max_records)
+    out = [r for r in records if str(r.get("post_id") or "") == str(post_id)]
+    # newest first for quick filtering, caller can sort
+    return out
+
+
+def _raw_metrics_overlay_for_posts(post_ids: List[str], *, max_files: int = 200, max_records: int = 5000) -> Dict[str, Dict[str, int]]:
+    """Compute lightweight metrics overlays from recent raw JSONL.
+
+    This makes UX consistent immediately after write endpoints (comments/engagement)
+    even when the configured backend doesn't yet include these records.
+    """
+    wanted = {str(pid) for pid in post_ids if pid}
+    if not wanted:
+        return {}
+
+    counts: Dict[str, Dict[str, int]] = {pid: {"views": 0, "upvotes": 0, "comments": 0} for pid in wanted}
+
+    # Comments
+    for c in _read_recent_raw_jsonl("comments", max_files=max_files, max_records=max_records):
+        pid = str(c.get("post_id") or "")
+        if pid in counts:
+            counts[pid]["comments"] += 1
+
+    # Engagement events
+    for e in _read_recent_raw_jsonl("engagement_events", max_files=max_files, max_records=max_records):
+        pid = str(e.get("post_id") or "")
+        if pid not in counts:
+            continue
+        et = str(e.get("event_type") or "").lower()
+        if et == "view":
+            counts[pid]["views"] += 1
+        elif et == "upvote":
+            counts[pid]["upvotes"] += 1
+
+    return counts
 
 
 def _row_to_user_dict(row: sqlite3.Row) -> Dict[str, Any]:
@@ -428,27 +540,6 @@ def _get_current_user_id(credentials: HTTPAuthorizationCredentials = Depends(sec
     except JWTError:
         raise HTTPException(status_code=401, detail="Invalid token")
 
-
-class AdminLoginRequest(BaseModel):
-    email: str
-    password: str
-
-
-class AdminLoginHistoryItem(BaseModel):
-    id: str
-    admin_email: str
-    ip: Optional[str] = None
-    user_agent: Optional[str] = None
-    success: bool
-    created_at: datetime
-
-
-class AdminLoginAnalysis(BaseModel):
-    total_attempts: int
-    successful_attempts: int
-    failed_attempts: int
-    last_success_at: Optional[datetime] = None
-
 def generate_lorem_text(words: int = 50) -> str:
     lorem_words = [
         "algeria", "wilaya", "community", "development", "news", "today", "people",
@@ -522,6 +613,258 @@ async def admin_login_analysis(_: str = Depends(_get_current_admin_email)):
         last_success_at=datetime.fromisoformat(last["created_at"]) if last else None,
     )
 
+
+@app.get("/admin/users", response_model=List[AdminUserSummary], tags=["Admin"])
+async def admin_list_users(
+    q: Optional[str] = Query(default=None, min_length=1, max_length=200),
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0, le=100000),
+    _: str = Depends(_get_current_admin_email),
+):
+    _init_db()
+    query = "SELECT id, email, phone, username, wilaya_id, created_at FROM users"
+    params: List[Any] = []
+    if q:
+        query += " WHERE (LOWER(username) LIKE ? OR LOWER(email) LIKE ? OR phone LIKE ?)"
+        like = f"%{q.strip().lower()}%"
+        params.extend([like, like, f"%{q.strip()}%"])
+    query += " ORDER BY created_at DESC LIMIT ? OFFSET ?"
+    params.extend([int(limit), int(offset)])
+    with _db_connect() as conn:
+        rows = conn.execute(query, tuple(params)).fetchall()
+    out: List[AdminUserSummary] = []
+    for r in rows:
+        out.append(
+            AdminUserSummary(
+                id=r["id"],
+                email=r["email"],
+                phone=r["phone"],
+                username=r["username"],
+                wilaya_id=int(r["wilaya_id"]),
+                created_at=datetime.fromisoformat(r["created_at"]),
+            )
+        )
+    return out
+
+
+@app.get("/admin/users/{user_id}", response_model=AdminUserSummary, tags=["Admin"])
+async def admin_get_user(user_id: str, _: str = Depends(_get_current_admin_email)):
+    _init_db()
+    with _db_connect() as conn:
+        r = conn.execute(
+            "SELECT id, email, phone, username, wilaya_id, created_at FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+    if not r:
+        raise HTTPException(status_code=404, detail="User not found")
+    return AdminUserSummary(
+        id=r["id"],
+        email=r["email"],
+        phone=r["phone"],
+        username=r["username"],
+        wilaya_id=int(r["wilaya_id"]),
+        created_at=datetime.fromisoformat(r["created_at"]),
+    )
+
+
+@app.patch("/admin/users/{user_id}", response_model=AdminUserSummary, tags=["Admin"])
+async def admin_update_user(
+    user_id: str,
+    payload: AdminUserUpdate,
+    _: str = Depends(_get_current_admin_email),
+):
+    _init_db()
+    updates: Dict[str, Any] = {}
+    if payload.email is not None:
+        updates["email"] = str(payload.email).strip().lower() if payload.email else None
+    if payload.phone is not None:
+        updates["phone"] = str(payload.phone).strip() if payload.phone else None
+    if payload.username is not None:
+        updates["username"] = str(payload.username).strip()
+    if payload.wilaya_id is not None:
+        updates["wilaya_id"] = int(payload.wilaya_id)
+    if payload.password is not None:
+        updates["password_hash"] = pwd_context.hash(payload.password)
+
+    if not updates:
+        return await admin_get_user(user_id, _)
+
+    set_clause = ", ".join([f"{k} = ?" for k in updates.keys()])
+    params = list(updates.values()) + [user_id]
+    try:
+        with _db_connect() as conn:
+            cur = conn.execute(f"UPDATE users SET {set_clause} WHERE id = ?", tuple(params))
+            if cur.rowcount == 0:
+                raise HTTPException(status_code=404, detail="User not found")
+    except sqlite3.IntegrityError:
+        raise HTTPException(status_code=409, detail="Email/phone already exists")
+
+    return await admin_get_user(user_id, _)
+
+
+@app.get("/admin/posts", response_model=List[AdminPostSummary], tags=["Admin"])
+async def admin_list_posts(
+    q: Optional[str] = Query(default=None, min_length=1, max_length=200),
+    page: int = Query(default=1, ge=1, le=100000),
+    page_size: int = Query(default=20, ge=1, le=200),
+    _: str = Depends(_get_current_admin_email),
+):
+    items, _total = DATA_BACKEND.get_feed(page=page, page_size=page_size, wilaya_id=None)
+
+    out: List[AdminPostSummary] = []
+    for row in items:
+        post_id = str(row.get("post_id") or "")
+        override = _get_post_override(post_id) if post_id else None
+        merged = _apply_post_override(row, override)
+        title = str(merged.get("title") or "")
+        if q:
+            needle = q.strip().lower()
+            if needle not in title.lower() and needle not in str(merged.get("topic_id") or "").lower():
+                continue
+        out.append(
+            AdminPostSummary(
+                post_id=post_id,
+                user_id=str(merged.get("user_id") or ""),
+                title=title,
+                created_at=str(merged.get("created_at") or ""),
+                wilaya_id=int(merged.get("wilaya_id") or 16),
+                topic_id=str(merged.get("topic_id") or "unknown"),
+                language=str(merged.get("language") or "en"),
+                moderation_status=str(merged.get("moderation_status") or "active"),
+            )
+        )
+    return out
+
+
+@app.patch("/admin/posts/{post_id}", tags=["Admin"])
+async def admin_update_post(
+    post_id: str,
+    payload: AdminPostUpdate,
+    admin_email: str = Depends(_get_current_admin_email),
+):
+    _init_db()
+    existing = _get_post_override(post_id) or {}
+    now = datetime.utcnow().isoformat()
+
+    status = payload.moderation_status
+    if status is not None:
+        status = str(status).strip().lower()
+        if status not in {"active", "hidden", "deleted"}:
+            raise HTTPException(status_code=400, detail="Invalid moderation_status (active|hidden|deleted)")
+
+    record = {
+        "post_id": post_id,
+        "title": payload.title if payload.title is not None else existing.get("title"),
+        "body": payload.body if payload.body is not None else existing.get("body"),
+        "topic_id": payload.topic_id if payload.topic_id is not None else existing.get("topic_id"),
+        "language": payload.language if payload.language is not None else existing.get("language"),
+        "status": status if status is not None else (existing.get("status") or "active"),
+        "updated_at": now,
+        "updated_by": admin_email,
+    }
+
+    with _db_connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO post_overrides (post_id, title, body, topic_id, language, status, updated_at, updated_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(post_id) DO UPDATE SET
+                title=excluded.title,
+                body=excluded.body,
+                topic_id=excluded.topic_id,
+                language=excluded.language,
+                status=excluded.status,
+                updated_at=excluded.updated_at,
+                updated_by=excluded.updated_by
+            """,
+            (
+                record["post_id"],
+                record["title"],
+                record["body"],
+                record["topic_id"],
+                record["language"],
+                record["status"],
+                record["updated_at"],
+                record["updated_by"],
+            ),
+        )
+
+    return {"success": True, "post_id": post_id, "moderation_status": record["status"], "updated_at": now}
+
+
+@app.get("/admin/moderation/reports", response_model=List[ModerationReportItem], tags=["Admin"])
+async def admin_list_reports(
+    limit: int = Query(default=50, ge=1, le=500),
+    _: str = Depends(_get_current_admin_email),
+):
+    _init_db()
+    with _db_connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT post_id,
+                   COUNT(1) AS reports,
+                   MAX(created_at) AS last_reported_at
+            FROM post_reports
+            WHERE status = 'open'
+            GROUP BY post_id
+            ORDER BY last_reported_at DESC
+            LIMIT ?
+            """,
+            (int(limit),),
+        ).fetchall()
+
+        # Fetch last reason per post (small N)
+        reasons: Dict[str, str] = {}
+        for r in rows:
+            pid = r["post_id"]
+            rr = conn.execute(
+                "SELECT reason FROM post_reports WHERE status = 'open' AND post_id = ? ORDER BY created_at DESC LIMIT 1",
+                (pid,),
+            ).fetchone()
+            if rr:
+                reasons[pid] = rr["reason"]
+
+    out: List[ModerationReportItem] = []
+    for r in rows:
+        pid = str(r["post_id"])
+        override = _get_post_override(pid) or {}
+        moderation_status = str(override.get("status") or "active")
+        post_title = None
+        try:
+            post = DATA_BACKEND.get_post(post_id=pid)
+            if post:
+                merged = _apply_post_override(post, override)
+                post_title = str(merged.get("title") or "")
+        except Exception:
+            post_title = None
+
+        out.append(
+            ModerationReportItem(
+                post_id=pid,
+                reports=int(r["reports"]),
+                last_reason=reasons.get(pid),
+                last_reported_at=str(r["last_reported_at"] or ""),
+                post_title=post_title,
+                moderation_status=moderation_status,
+            )
+        )
+    return out
+
+
+@app.post("/admin/moderation/reports/{post_id}/resolve", tags=["Admin"])
+async def admin_resolve_reports(
+    post_id: str,
+    _: str = Depends(_get_current_admin_email),
+):
+    _init_db()
+    now = datetime.utcnow().isoformat()
+    with _db_connect() as conn:
+        conn.execute(
+            "UPDATE post_reports SET status = 'resolved', resolved_at = ? WHERE post_id = ? AND status = 'open'",
+            (now, post_id),
+        )
+    return {"success": True, "post_id": post_id, "resolved_at": now}
+
 @app.post("/auth/register", response_model=AuthResponse, tags=["Auth"])
 async def register(user_data: UserRegister):
     """Register a new user"""
@@ -587,6 +930,66 @@ async def get_me(user_id: str = Depends(_get_current_user_id)):
         raise HTTPException(status_code=401, detail="Not authenticated")
 
     return User(**{k: v for k, v in user.items() if k != "password_hash"})
+
+
+@app.patch("/users/me", response_model=User, tags=["Users"])
+async def update_me(payload: UpdateMeRequest, user_id: str = Depends(_get_current_user_id)):
+    """Allow a logged-in user to update their own profile fields."""
+    _init_db()
+    user = _get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    email = str(payload.email).lower().strip() if payload.email else None
+    phone = payload.phone.strip() if payload.phone else None
+
+    if payload.email is not None and email:
+        existing = _get_user_by_email(email)
+        if existing and existing["id"] != user_id:
+            raise HTTPException(status_code=400, detail="Email already registered")
+    if payload.phone is not None and phone:
+        if not PHONE_RE.match(phone):
+            raise HTTPException(status_code=400, detail="Invalid phone format")
+        existing = _get_user_by_phone(phone)
+        if existing and existing["id"] != user_id:
+            raise HTTPException(status_code=400, detail="Phone already registered")
+
+    updates: Dict[str, Any] = {}
+    if payload.email is not None:
+        updates["email"] = email
+    if payload.phone is not None:
+        updates["phone"] = phone
+    if payload.username is not None:
+        updates["username"] = payload.username
+    if payload.wilaya_id is not None:
+        updates["wilaya_id"] = int(payload.wilaya_id)
+
+    if updates:
+        cols = ", ".join([f"{k} = ?" for k in updates.keys()])
+        vals = list(updates.values())
+        with _db_connect() as conn:
+            conn.execute(f"UPDATE users SET {cols} WHERE id = ?", (*vals, user_id))
+
+    updated = _get_user_by_id(user_id)
+    if not updated:
+        raise HTTPException(status_code=500, detail="Failed to update user")
+    return User(**{k: v for k, v in updated.items() if k != "password_hash"})
+
+
+@app.post("/users/me/change-password", tags=["Users"])
+async def change_password(payload: ChangePasswordRequest, user_id: str = Depends(_get_current_user_id)):
+    """Change password for the current user."""
+    _init_db()
+    user = _get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if not pwd_context.verify(payload.current_password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Invalid current password")
+
+    new_hash = pwd_context.hash(payload.new_password)
+    with _db_connect() as conn:
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (new_hash, user_id))
+    return {"success": True}
 
 # ============================================================================
 # DATA SEEDING ENDPOINT
@@ -785,17 +1188,53 @@ async def delete_manual_event(event_id: str, _: str = Depends(_get_current_admin
 async def get_feed(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    wilaya_id: Optional[int] = Query(None, ge=1, le=58)
+    wilaya_id: Optional[int] = Query(None, ge=1, le=58),
+    topic_id: Optional[str] = Query(None),
+    user_id: Optional[str] = Query(None),
+    q: Optional[str] = Query(None),
+    admin_email: Optional[str] = Depends(_try_get_admin_email),
 ):
     """Get personalized feed.
 
     Reads curated + staged Iceberg tables via Databricks SQL when configured.
     Falls back to local_seed raw files in local dev.
     """
-    items, total = DATA_BACKEND.get_feed(page=page, page_size=page_size, wilaya_id=wilaya_id)
+    # If caller is not admin, filter hidden/deleted posts via overrides.
+    # To keep pagination usable, we may fetch additional pages until we have enough visible items.
+    is_admin = admin_email is not None
+
+    collected: List[Dict[str, Any]] = []
+    total = 0
+    fetch_page = page
+    max_page_hops = 5
+    while len(collected) < page_size and max_page_hops > 0:
+        items, total = DATA_BACKEND.get_feed(
+            page=fetch_page,
+            page_size=page_size,
+            wilaya_id=wilaya_id,
+            topic_id=topic_id,
+            user_id=user_id,
+            q=q,
+        )
+        for row in items:
+            post_id = str(row.get("post_id") or "")
+            override = _get_post_override(post_id) if post_id else None
+            status = str((override or {}).get("status") or "active").lower()
+            if (not is_admin) and status in {"hidden", "deleted"}:
+                continue
+            collected.append(_apply_post_override(row, override))
+            if len(collected) >= page_size:
+                break
+        fetch_page += 1
+        max_page_hops -= 1
 
     out: List[FeedPostModel] = []
-    for row in items:
+
+    # Overlay raw metrics for the posts we are returning.
+    post_ids = [str(r.get("post_id") or "") for r in collected]
+    raw_overlay = _raw_metrics_overlay_for_posts(post_ids)
+
+    for row in collected:
         author = _author_for_user_id(str(row.get("user_id") or ""))
         reason_codes = row.get("reason_codes") or []
         if isinstance(reason_codes, str):
@@ -805,7 +1244,14 @@ async def get_feed(
             except Exception:
                 reason_codes = [reason_codes]
 
-        metrics = row.get("metrics") or {"views": 0, "upvotes": 0, "comments": 0}
+        base_metrics = row.get("metrics") or {"views": 0, "upvotes": 0, "comments": 0}
+        pid = str(row.get("post_id") or "")
+        overlay = raw_overlay.get(pid) or {"views": 0, "upvotes": 0, "comments": 0}
+        metrics = {
+            "views": max(int(base_metrics.get("views") or 0), int(overlay.get("views") or 0)),
+            "upvotes": max(int(base_metrics.get("upvotes") or 0), int(overlay.get("upvotes") or 0)),
+            "comments": max(int(base_metrics.get("comments") or 0), int(overlay.get("comments") or 0)),
+        }
         out.append(
             FeedPostModel(
                 post_id=str(row.get("post_id")),
@@ -860,13 +1306,25 @@ async def get_trends(
 
 
 @app.get("/posts/{post_id}", response_model=PostModel, tags=["Posts"])
-async def get_post(post_id: str):
+async def get_post(post_id: str, admin_email: Optional[str] = Depends(_try_get_admin_email)):
     post = DATA_BACKEND.get_post(post_id=post_id)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
 
+    override = _get_post_override(post_id)
+    status = str((override or {}).get("status") or "active").lower()
+    if admin_email is None and status in {"hidden", "deleted"}:
+        raise HTTPException(status_code=404, detail="Post not found")
+    post = _apply_post_override(post, override)
+
     author = _author_for_user_id(str(post.get("user_id") or ""))
-    metrics = post.get("metrics") or {"views": 0, "upvotes": 0, "comments": 0}
+    base_metrics = post.get("metrics") or {"views": 0, "upvotes": 0, "comments": 0}
+    overlay = _raw_metrics_overlay_for_posts([post_id]).get(str(post_id)) or {"views": 0, "upvotes": 0, "comments": 0}
+    metrics = {
+        "views": max(int(base_metrics.get("views") or 0), int(overlay.get("views") or 0)),
+        "upvotes": max(int(base_metrics.get("upvotes") or 0), int(overlay.get("upvotes") or 0)),
+        "comments": max(int(base_metrics.get("comments") or 0), int(overlay.get("comments") or 0)),
+    }
     return PostModel(
         post_id=str(post.get("post_id")),
         user_id=str(post.get("user_id")),
@@ -917,9 +1375,30 @@ async def create_post(payload: CreatePostRequest, user_id: str = Depends(_get_cu
 
 @app.get("/posts/{post_id}/comments", response_model=List[CommentModel], tags=["Posts"])
 async def get_post_comments(post_id: str):
+    # Primary source: configured backend (curated/staged/etc)
     rows = DATA_BACKEND.get_comments(post_id=post_id)
-    out: List[CommentModel] = []
+
+    # Overlay: freshly written raw comments (local/S3) so UX stays consistent even
+    # before pipelines promote the data into the backend.
+    raw_rows = _raw_comments_for_post(post_id)
+
+    merged: Dict[str, Dict[str, Any]] = {}
     for c in rows:
+        cid = str(c.get("comment_id") or "")
+        if not cid:
+            continue
+        merged[cid] = dict(c)
+    for c in raw_rows:
+        cid = str(c.get("comment_id") or "")
+        if not cid:
+            continue
+        merged[cid] = dict(c)
+
+    def _created_at(v: Dict[str, Any]) -> str:
+        return str(v.get("created_at") or "")
+
+    out: List[CommentModel] = []
+    for c in sorted(merged.values(), key=_created_at):
         author = _author_for_user_id(str(c.get("user_id") or ""))
         out.append(
             CommentModel(
@@ -1019,6 +1498,7 @@ async def downvote(post_id: str = Body(..., embed=True), user_id: str = Depends(
 async def report(payload: ReportRequest, user_id: str = Depends(_get_current_user_id)):
     """Report a post (writes raw engagement event)."""
     user = _get_user_or_401(user_id)
+    _init_db()
     record = {
         "event_id": str(uuid.uuid4()),
         "event_type": "report",
@@ -1030,6 +1510,24 @@ async def report(payload: ReportRequest, user_id: str = Depends(_get_current_use
         "source": "api",
     }
     _write_raw_jsonl("engagement_events", record)
+
+    # Also store in SQLite for immediate moderation queue visibility.
+    try:
+        with _db_connect() as conn:
+            conn.execute(
+                "INSERT INTO post_reports (id, post_id, user_id, reason, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    record["event_id"],
+                    str(payload.post_id),
+                    str(user["id"]),
+                    str(payload.reason),
+                    "open",
+                    record["created_at"],
+                ),
+            )
+    except Exception:
+        # Non-fatal: raw event is still written for pipeline ingestion.
+        pass
     return {"success": True}
 
 # ============================================================================
@@ -1039,11 +1537,102 @@ async def report(payload: ReportRequest, user_id: str = Depends(_get_current_use
 @app.get("/admin/stats", tags=["Admin"])
 async def get_admin_stats(_: str = Depends(_get_current_admin_email)):
     """Get platform statistics"""
+    _init_db()
+    with _db_connect() as conn:
+        users_count = conn.execute("SELECT COUNT(1) AS c FROM users").fetchone()["c"]
+        moderation_queue = conn.execute(
+            "SELECT COUNT(1) AS c FROM post_reports WHERE status = 'open'"
+        ).fetchone()["c"]
+
+    # Posts count comes from the data backend (Databricks/staged/S3 raw fallback).
+    # We intentionally request a single row and use the backend's reported total.
+    try:
+        _, posts_total = DATA_BACKEND.get_feed(page=1, page_size=1)
+        posts_count = int(posts_total)
+    except Exception:
+        posts_count = 0
+
+    try:
+        trending_count = len(DATA_BACKEND.get_trends(limit=100))
+    except Exception:
+        trending_count = 0
+
     return {
-        "posts_count": random.randint(1000, 5000),
-        "users_count": random.randint(500, 2000),
-        "trending_count": random.randint(20, 50),
-        "moderation_queue": random.randint(0, 10)
+        "posts_count": int(posts_count),
+        "users_count": int(users_count),
+        "trending_count": int(trending_count),
+        "moderation_queue": int(moderation_queue),
+    }
+
+
+@app.get("/admin/config", tags=["Admin"])
+async def get_admin_config(_: str = Depends(_get_current_admin_email)):
+    """Return sanitized runtime configuration for the admin Settings page."""
+    airflow_available = bool(AIRFLOW and AIRFLOW.is_available())
+    return {
+        "data_backend": (os.getenv("ALGBLOGS_DATA_BACKEND") or "auto"),
+        "s3_bucket": os.getenv("ALGBLOGS_S3_BUCKET"),
+        "databricks_host": os.getenv("DATABRICKS_SERVER_HOSTNAME")
+        or os.getenv("DATABRICKS_HOST")
+        or os.getenv("ALGBLOGS_DATABRICKS_HOST"),
+        "airflow_api_url": os.getenv("ALGBLOGS_AIRFLOW_API_URL")
+        or os.getenv("AIRFLOW_API_URL")
+        or "http://localhost:8080/api/v1",
+        "airflow_available": airflow_available,
+    }
+
+
+@app.get("/admin/pipelines", tags=["Admin"])
+async def list_pipelines(_: str = Depends(_get_current_admin_email)):
+    """List available pipelines (Airflow DAGs when reachable)."""
+    if AIRFLOW and AIRFLOW.is_available():
+        try:
+            dags = AIRFLOW.list_dags(limit=200)
+            return {
+                "pipelines": [
+                    {
+                        "pipeline_id": d.get("dag_id"),
+                        "description": d.get("description"),
+                        "is_paused": d.get("is_paused"),
+                        "tags": d.get("tags") or [],
+                        "source": "airflow",
+                    }
+                    for d in dags
+                    if d.get("dag_id")
+                ]
+            }
+        except Exception as e:
+            # Common local failure: Airflow API auth backend not enabled.
+            msg = str(e)
+            if "401" in msg or "403" in msg:
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        "Airflow API authentication failed (401/403). "
+                        "If running the bundled Airflow stack, set AIRFLOW__API__AUTH_BACKENDS=airflow.api.auth.backend.basic_auth "
+                        "and restart Airflow."
+                    ),
+                )
+            raise
+
+    # Fallback: known logical DAG ids present in this repo.
+    return {
+        "pipelines": [
+            {
+                "pipeline_id": "algblogs_daily_batch_pipeline",
+                "description": "Daily batch pipeline (raw→staged→enrichment→curated)",
+                "is_paused": False,
+                "tags": ["fallback"],
+                "source": "fallback",
+            },
+            {
+                "pipeline_id": "algblogs_backfill_pipeline",
+                "description": "Backfill historical days",
+                "is_paused": False,
+                "tags": ["fallback"],
+                "source": "fallback",
+            },
+        ]
     }
 
 @app.post("/admin/pipelines/trigger", tags=["Admin"])
@@ -1052,13 +1641,36 @@ async def trigger_pipeline(
     params: Optional[Dict[str, Any]] = Body(None),
     _: str = Depends(_get_current_admin_email),
 ):
-    """Trigger a data pipeline"""
-    # In production, trigger Airflow DAG or Databricks job
-    return {
-        "success": True,
-        "message": f"Pipeline '{pipeline_name}' triggered",
-        "run_id": str(uuid.uuid4())
+    """Trigger a data pipeline (Airflow DAG run when Airflow is reachable)."""
+
+    alias = {
+        "daily_batch_pipeline": "algblogs_daily_batch_pipeline",
+        "backfill_pipeline": "algblogs_backfill_pipeline",
     }
+    dag_id = alias.get(pipeline_name, pipeline_name)
+
+    if AIRFLOW and AIRFLOW.is_available():
+        try:
+            run = AIRFLOW.trigger_dag(dag_id=dag_id, conf=params or {})
+            return {
+                "success": True,
+                "message": f"Pipeline '{dag_id}' triggered",
+                "run_id": run.get("dag_run_id") or run.get("run_id") or str(uuid.uuid4()),
+            }
+        except Exception as e:
+            msg = str(e)
+            if "401" in msg or "403" in msg:
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        "Airflow API authentication failed (401/403). "
+                        "Enable Basic Auth for Airflow's REST API (AIRFLOW__API__AUTH_BACKENDS=airflow.api.auth.backend.basic_auth) "
+                        "or configure valid credentials via ALGBLOGS_AIRFLOW_USERNAME/ALGBLOGS_AIRFLOW_PASSWORD."
+                    ),
+                )
+            raise HTTPException(status_code=500, detail=f"Failed to trigger Airflow DAG: {e}")
+
+    return {"success": True, "message": f"Pipeline '{dag_id}' triggered (fallback)", "run_id": str(uuid.uuid4())}
 
 @app.get("/admin/pipelines/runs", tags=["Admin"])
 async def get_pipeline_runs(
@@ -1066,8 +1678,132 @@ async def get_pipeline_runs(
     _: str = Depends(_get_current_admin_email),
 ):
     """Get recent pipeline runs"""
+    if AIRFLOW and AIRFLOW.is_available():
+        try:
+            dags = AIRFLOW.list_dags(limit=50)
+        except Exception:
+            dags = []
+
+        all_runs: List[Dict[str, Any]] = []
+        for d in dags:
+            dag_id = str(d.get("dag_id") or "")
+            if not dag_id:
+                continue
+            try:
+                runs = AIRFLOW.list_dag_runs(dag_id=dag_id, limit=min(limit, 25))
+                for r in runs:
+                    all_runs.append(
+                        {
+                            "run_id": r.get("dag_run_id") or r.get("run_id"),
+                            "pipeline_name": dag_id,
+                            "status": str(r.get("state") or "").upper(),
+                            "start_time": r.get("start_date") or r.get("execution_date") or "",
+                            "duration_seconds": 0,
+                        }
+                    )
+            except Exception:
+                continue
+
+        all_runs = sorted(all_runs, key=lambda x: str(x.get("start_time") or ""), reverse=True)[:limit]
+        return {"runs": all_runs}
+
     runs = DATA_BACKEND.get_pipeline_runs(limit=limit)
     return {"runs": runs}
+
+
+@app.get("/admin/pipelines/{pipeline_id}/runs", tags=["Admin"])
+async def get_pipeline_runs_for_pipeline(
+    pipeline_id: str,
+    limit: int = Query(25, ge=1, le=200),
+    _: str = Depends(_get_current_admin_email),
+):
+    if not (AIRFLOW and AIRFLOW.is_available()):
+        return {"runs": []}
+    try:
+        runs = AIRFLOW.list_dag_runs(dag_id=pipeline_id, limit=limit)
+        out = []
+        for r in runs:
+            out.append(
+                {
+                    "run_id": r.get("dag_run_id") or r.get("run_id"),
+                    "pipeline_name": pipeline_id,
+                    "status": str(r.get("state") or "").upper(),
+                    "start_time": r.get("start_date") or r.get("execution_date") or "",
+                    "end_time": r.get("end_date") or "",
+                }
+            )
+        return {"runs": out}
+    except Exception as e:
+        msg = str(e)
+        if "401" in msg or "403" in msg:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Airflow API authentication failed (401/403). "
+                    "Enable Basic Auth for Airflow's REST API and restart Airflow."
+                ),
+            )
+        raise HTTPException(status_code=500, detail=f"Failed to fetch Airflow DAG runs: {e}")
+
+
+@app.get("/admin/pipelines/{pipeline_id}/runs/{run_id}", tags=["Admin"])
+async def get_pipeline_run_detail(
+    pipeline_id: str,
+    run_id: str,
+    _: str = Depends(_get_current_admin_email),
+):
+    if not (AIRFLOW and AIRFLOW.is_available()):
+        raise HTTPException(status_code=503, detail="Airflow not available")
+    try:
+        run = AIRFLOW.get_dag_run(dag_id=pipeline_id, dag_run_id=run_id)
+        tasks = AIRFLOW.list_task_instances(dag_id=pipeline_id, dag_run_id=run_id)
+        return {"run": run, "tasks": tasks}
+    except Exception as e:
+        msg = str(e)
+        if "401" in msg or "403" in msg:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Airflow API authentication failed (401/403). "
+                    "Enable Basic Auth for Airflow's REST API and restart Airflow."
+                ),
+            )
+        raise HTTPException(status_code=500, detail=f"Failed to fetch run details: {e}")
+
+
+@app.get("/admin/pipelines/{pipeline_id}/runs/{run_id}/tasks/{task_id}/logs", tags=["Admin"])
+async def get_pipeline_task_log(
+    pipeline_id: str,
+    run_id: str,
+    task_id: str,
+    try_number: int = Query(1, ge=1, le=1000),
+    _: str = Depends(_get_current_admin_email),
+):
+    if not (AIRFLOW and AIRFLOW.is_available()):
+        raise HTTPException(status_code=503, detail="Airflow not available")
+    try:
+        content = AIRFLOW.get_task_log(
+            dag_id=pipeline_id,
+            dag_run_id=run_id,
+            task_id=task_id,
+            try_number=try_number,
+        )
+        # Avoid returning huge payloads to the browser.
+        max_chars = 20000
+        if len(content) > max_chars:
+            content = content[-max_chars:]
+        return {"task_id": task_id, "try_number": try_number, "content": content}
+    except Exception as e:
+        msg = str(e)
+        if "401" in msg or "403" in msg:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Airflow API authentication failed (401/403). "
+                    "Enable Basic Auth for Airflow's REST API and restart Airflow."
+                ),
+            )
+        raise HTTPException(status_code=500, detail=f"Failed to fetch task log: {e}")
 
 # ============================================================================
 # HEALTH CHECK

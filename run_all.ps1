@@ -9,6 +9,9 @@ param(
 	[switch]$KillExisting,
 
 	[Parameter(Mandatory = $false)]
+	[switch]$NoKillExisting,
+
+	[Parameter(Mandatory = $false)]
 	[switch]$SkipApi,
 
 	[Parameter(Mandatory = $false)]
@@ -52,6 +55,23 @@ function Get-PortOwner([int]$port) {
 	}
 }
 
+function Stop-PortOwner([int]$port) {
+	try {
+		$conn = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+		if ($null -eq $conn) { return $false }
+		$pidToStop = [int]$conn.OwningProcess
+		try {
+			Stop-Process -Id $pidToStop -Force -ErrorAction SilentlyContinue
+			Start-Sleep -Milliseconds 300
+			return $true
+		} catch {
+			return $false
+		}
+	} catch {
+		return $false
+	}
+}
+
 function Get-ProcessStartTimeIso($proc) {
 	try {
 		return $proc.StartTime.ToString("o")
@@ -72,16 +92,41 @@ try {
 	Write-Warning "Could not load env file at $EnvPath. Local API/UI can still run, but cloud integrations may fail. Details: $($_.Exception.Message)"
 }
 
+# Always stop what the previous launcher run started (best-effort).
+try {
+	$stopScript = Join-Path $RepoRoot "stop_all.ps1"
+	if (Test-Path -LiteralPath $stopScript) {
+		& $stopScript -Force -LogsDir $LogsDir
+	}
+} catch {
+	# Best-effort; ignore.
+}
+
 # Resolve executables explicitly.
 $pythonExe = (Get-Command python -ErrorAction Stop).Source
 $npmExe = (Get-Command npm -ErrorAction SilentlyContinue)
 
-if ($KillExisting) {
-	Write-Section "Stopping running Python/Node processes (explicit request)..."
+# Default behavior: stop/kill conflicting processes so reruns are reliable.
+if (-not $NoKillExisting) {
+	Write-Section "Stopping any existing dev servers (default)..."
+	# 1) Kill anything already listening on our known ports.
+	foreach ($p in @(8000, 3000, 3001)) {
+		$owner = Get-PortOwner $p
+		if ($owner) {
+			Write-Host "- Clearing port $p (was: $owner)"
+			[void](Stop-PortOwner $p)
+		}
+	}
+	# 2) Optionally kill common dev processes.
+	try { Get-Process python,python3,uvicorn -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch { }
+	try { Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch { }
+} elseif ($KillExisting) {
+	# Backwards-compatible flag (kept), but default is already to stop.
+	Write-Section "Stopping running Python/Node processes (-KillExisting)..."
 	try { Get-Process python,python3,uvicorn -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch { }
 	try { Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch { }
 } else {
-	Write-Host "Not stopping any existing Python/Node processes. Use -KillExisting if needed."
+	Write-Host "Not stopping any existing Python/Node processes (-NoKillExisting)."
 }
 
 $ts = Get-Date -Format "yyyyMMdd-HHmmss"

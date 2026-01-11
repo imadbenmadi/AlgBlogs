@@ -20,7 +20,7 @@ A production-ready cloud-native data engineering platform for Algeria's premier 
 cd api
 
 # Use the enhanced API with data seeding
-cp main_enhanced.py main.py
+The canonical FastAPI entrypoint is `api/main.py` (the launcher runs `uvicorn main:app` from the `api/` folder).
 
 # Install dependencies
 pip install -r requirements.txt
@@ -171,7 +171,7 @@ AlgBlogs/
 │   └── package.json
 │
 ├── api/                        # FastAPI backend
-│   ├── main_enhanced.py        # Full API with seeding
+│   ├── main.py                 # Canonical API entrypoint (FastAPI app)
 │   ├── main.py                 # Original API
 │   └── requirements.txt
 │

@@ -22,19 +22,7 @@ export default function SettingsPage() {
                 </p>
             </div>
 
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6 space-y-3">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-                    Admin credentials
-                </h2>
-                <p className="text-sm text-gray-700 dark:text-gray-300">
-                    API reads admin credentials from `ADMIN_EMAIL` and
-                    `ADMIN_PASSWORD`.
-                </p>
-                <p className="text-sm text-gray-700 dark:text-gray-300">
-                    If you didn’t set them, the default is
-                    `admin@algblogs.local` / `admin1234`.
-                </p>
-            </div>
+           
 
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6 space-y-3">
                 <h2 className="text-lg font-semibold text-gray-900 dark:text-white">

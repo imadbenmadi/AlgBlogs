@@ -27,6 +27,9 @@ services:
             AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
             AIRFLOW__CORE__LOAD_EXAMPLES: "False"
             AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+            # Allow programmatic access to Airflow's stable REST API via HTTP Basic Auth.
+            # Required for the AlgBlogs API pipeline console integration.
+            AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth
             PYTHONPATH: /opt/airflow/algblogs
         volumes:
             - ./dags:/opt/airflow/dags

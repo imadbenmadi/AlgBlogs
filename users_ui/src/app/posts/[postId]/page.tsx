@@ -20,6 +20,20 @@ export default function PostDetailPage({
     const queryClient = useQueryClient();
     const [commentBody, setCommentBody] = useState("");
     const [reportReason, setReportReason] = useState("");
+    const [actionError, setActionError] = useState<string | null>(null);
+
+    const requireAuthOrRedirect = (): boolean => {
+        if (typeof window === "undefined") return false;
+        const token = localStorage.getItem("auth_token");
+        if (token) return true;
+        const next = window.location.pathname + window.location.search;
+        window.location.href = `/login?next=${encodeURIComponent(next)}`;
+        return false;
+    };
+
+    const extractError = (e: any): string => {
+        return e?.response?.data?.detail || e?.message || "Request failed";
+    };
 
     const {
         data: post,
@@ -46,6 +60,7 @@ export default function PostDetailPage({
                 queryKey: ["post", params.postId],
             });
         },
+        onError: (e: any) => setActionError(extractError(e)),
     });
 
     const upvote = useMutation({
@@ -56,6 +71,7 @@ export default function PostDetailPage({
             });
             await queryClient.invalidateQueries({ queryKey: ["feed"] });
         },
+        onError: (e: any) => setActionError(extractError(e)),
     });
 
     const downvote = useMutation({
@@ -66,6 +82,7 @@ export default function PostDetailPage({
             });
             await queryClient.invalidateQueries({ queryKey: ["feed"] });
         },
+        onError: (e: any) => setActionError(extractError(e)),
     });
 
     const report = useMutation({
@@ -75,7 +92,32 @@ export default function PostDetailPage({
                 reportReason || "Inappropriate"
             ),
         onSuccess: () => setReportReason(""),
+        onError: (e: any) => setActionError(extractError(e)),
     });
+
+    const handleUpvote = () => {
+        setActionError(null);
+        if (!requireAuthOrRedirect()) return;
+        upvote.mutate();
+    };
+
+    const handleDownvote = () => {
+        setActionError(null);
+        if (!requireAuthOrRedirect()) return;
+        downvote.mutate();
+    };
+
+    const handleReport = () => {
+        setActionError(null);
+        if (!requireAuthOrRedirect()) return;
+        report.mutate();
+    };
+
+    const handleAddComment = () => {
+        setActionError(null);
+        if (!requireAuthOrRedirect()) return;
+        addComment.mutate();
+    };
 
     if (postLoading) {
         return (
@@ -125,15 +167,21 @@ export default function PostDetailPage({
                         {post.body}
                     </p>
 
+                    {actionError ? (
+                        <div className="mt-4 text-sm text-red-700 dark:text-red-300">
+                            {actionError}
+                        </div>
+                    ) : null}
+
                     <div className="mt-6 flex flex-wrap items-center gap-3">
                         <button
-                            onClick={() => upvote.mutate()}
+                            onClick={handleUpvote}
                             className="inline-flex items-center px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
                         >
                             <ThumbsUp className="w-4 h-4 mr-2" /> Upvote
                         </button>
                         <button
-                            onClick={() => downvote.mutate()}
+                            onClick={handleDownvote}
                             className="inline-flex items-center px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
                         >
                             <ThumbsDown className="w-4 h-4 mr-2" /> Downvote
@@ -149,7 +197,7 @@ export default function PostDetailPage({
                             className="flex-1 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
                         />
                         <button
-                            onClick={() => report.mutate()}
+                            onClick={handleReport}
                             className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
                         >
                             Report
@@ -174,7 +222,7 @@ export default function PostDetailPage({
                                 className="flex-1 min-h-[90px] px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
                             />
                             <button
-                                onClick={() => addComment.mutate()}
+                                onClick={handleAddComment}
                                 disabled={
                                     !commentBody.trim() || addComment.isPending
                                 }

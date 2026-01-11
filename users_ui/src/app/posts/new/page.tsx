@@ -23,7 +23,7 @@ export default function NewPostPage() {
                 language,
             }),
         onSuccess: (post) => {
-            router.push(`/posts/${post.post_id}`);
+            router.push(`/posts/${encodeURIComponent(post.post_id)}`);
         },
     });
 

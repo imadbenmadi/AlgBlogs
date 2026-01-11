@@ -8,15 +8,18 @@ import {
     TrendingUp,
     Activity,
     Calendar,
+    Users,
+    FileText,
     Shield,
     Settings,
-    FileText,
     LogOut,
 } from "lucide-react";
 
 const navigation = [
     { name: "Dashboard", href: "/", icon: LayoutDashboard },
     { name: "Data Seeding", href: "/seed", icon: Database },
+    { name: "Users", href: "/users", icon: Users },
+    { name: "Posts", href: "/posts", icon: FileText },
     { name: "Pipeline Control", href: "/pipelines", icon: Activity },
     { name: "Manual Events", href: "/events", icon: Calendar },
     { name: "Trends Analytics", href: "/trends", icon: TrendingUp },

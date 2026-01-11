@@ -12,7 +12,16 @@ const schema = z.object({
     identifier: z
         .string()
         .min(3, "Enter your email or phone")
-        .transform((v) => v.trim()),
+        .transform((v) => v.trim())
+        .refine(
+            (v) => {
+                if (v.includes("@")) {
+                    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+                }
+                return /^\+?[0-9]{8,15}$/.test(v);
+            },
+            { message: "Enter a valid email or phone" }
+        ),
     password: z.string().min(6, "Password must be at least 6 characters"),
 });
 

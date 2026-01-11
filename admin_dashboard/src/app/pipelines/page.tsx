@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { adminApi } from "@/lib/api";
+import Link from "next/link";
 
 type PipelineRun = {
     run_id: string;
@@ -12,19 +13,36 @@ type PipelineRun = {
     duration_seconds: number;
 };
 
+type Pipeline = {
+    pipeline_id: string;
+    description?: string | null;
+    is_paused?: boolean | null;
+    tags?: any[];
+    source?: string;
+};
+
 export default function PipelinesPage() {
-    const [pipelineName, setPipelineName] = useState("raw_to_staged");
+    const [pipelineName, setPipelineName] = useState(
+        "algblogs_daily_batch_pipeline"
+    );
     const [triggerMessage, setTriggerMessage] = useState<string | null>(null);
 
-    const pipelineOptions = useMemo(
-        () => [
-            "raw_to_staged",
-            "enrichment",
-            "curated_trends",
-            "daily_batch_pipeline",
-        ],
-        []
-    );
+    const pipelinesQuery = useQuery({
+        queryKey: ["pipelines"],
+        queryFn: async () => {
+            const res = await adminApi.get("/admin/pipelines");
+            return res.data as { pipelines: Pipeline[] };
+        },
+        staleTime: 30000,
+    });
+
+    const pipelineOptions = useMemo(() => {
+        const fromApi = pipelinesQuery.data?.pipelines
+            ?.map((p) => p.pipeline_id)
+            .filter(Boolean);
+        if (fromApi && fromApi.length > 0) return fromApi;
+        return ["algblogs_daily_batch_pipeline", "algblogs_backfill_pipeline"];
+    }, [pipelinesQuery.data]);
 
     const runsQuery = useQuery({
         queryKey: ["pipeline-runs"],
@@ -90,6 +108,12 @@ export default function PipelinesPage() {
                                 </option>
                             ))}
                         </select>
+                        {pipelinesQuery.isError ? (
+                            <p className="mt-2 text-xs text-yellow-700 dark:text-yellow-300">
+                                Using fallback pipeline list (Airflow may be
+                                offline).
+                            </p>
+                        ) : null}
                     </div>
 
                     <button
@@ -111,6 +135,17 @@ export default function PipelinesPage() {
                         {triggerMessage}
                     </div>
                 )}
+
+                <div className="mt-4 text-sm text-gray-600 dark:text-gray-400">
+                    Tip: open{" "}
+                    <Link
+                        href={`/pipelines/${encodeURIComponent(pipelineName)}`}
+                        className="text-primary-500 hover:text-primary-600 font-medium"
+                    >
+                        pipeline details
+                    </Link>{" "}
+                    to view runs and task logs.
+                </div>
             </div>
 
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
@@ -152,7 +187,14 @@ export default function PipelinesPage() {
                                             className="border-b border-gray-100 dark:border-gray-700/60"
                                         >
                                             <td className="py-2 pr-4">
-                                                {run.pipeline_name}
+                                                <Link
+                                                    href={`/pipelines/${encodeURIComponent(
+                                                        run.pipeline_name
+                                                    )}`}
+                                                    className="text-primary-500 hover:text-primary-600 font-medium"
+                                                >
+                                                    {run.pipeline_name}
+                                                </Link>
                                             </td>
                                             <td className="py-2 pr-4">
                                                 <span
@@ -177,7 +219,16 @@ export default function PipelinesPage() {
                                                 {run.duration_seconds}s
                                             </td>
                                             <td className="py-2 pr-4 font-mono text-xs text-gray-700 dark:text-gray-300">
-                                                {run.run_id}
+                                                <Link
+                                                    href={`/pipelines/${encodeURIComponent(
+                                                        run.pipeline_name
+                                                    )}/runs/${encodeURIComponent(
+                                                        run.run_id
+                                                    )}`}
+                                                    className="hover:underline"
+                                                >
+                                                    {run.run_id}
+                                                </Link>
                                             </td>
                                         </tr>
                                     )
