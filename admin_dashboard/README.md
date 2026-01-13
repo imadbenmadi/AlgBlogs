@@ -1,59 +1,96 @@
 # Admin Dashboard - AlgBlogs Intelligence Platform
 
-*Note: This is a placeholder structure for the admin dashboard web application, planned for Phase 2.*
+Next.js 14 admin dashboard for operating the AlgBlogs platform (pipelines, DQ, manual events, moderation).
 
 ## Overview
 
 The admin dashboard provides operational control and visibility into the AlgBlogs Intelligence Platform.
 
-## Planned Features
+## Features (current)
+
+-   Pipeline runs view (API-backed)
+-   Manual events management (API-backed)
+-   Moderation queue (API-backed)
+-   Basic dashboards/pages scaffold
 
 ### 1. Pipeline Management
-- **View Pipeline Runs**: List of recent executions with status
-- **Trigger Pipelines**: Manual pipeline execution
-- **Pipeline Metrics**: Success rate, duration, row counts
-- **Logs Viewer**: Access to pipeline logs
+
+-   **View Pipeline Runs**: List of recent executions with status
+-   **Trigger Pipelines**: Manual pipeline execution
+-   **Pipeline Metrics**: Success rate, duration, row counts
+-   **Logs Viewer**: Access to pipeline logs
 
 ### 2. Data Quality Monitoring
-- **DQ Dashboard**: Overview of data quality metrics
-- **Failed Checks**: List of failed validations
-- **DQ Reports**: Detailed validation reports
-- **Trends**: DQ metrics over time
+
+-   **DQ Dashboard**: Overview of data quality metrics
+-   **Failed Checks**: List of failed validations
+-   **DQ Reports**: Detailed validation reports
+-   **Trends**: DQ metrics over time
 
 ### 3. Manual Events Management
-- **Create Event**: Form to create new manual events
-- **Event List**: CRUD interface for events
-- **Event Calendar**: Visual calendar of scheduled events
-- **Impact Analysis**: See how events affect trends
+
+-   **Create Event**: Form to create new manual events
+-   **Event List**: CRUD interface for events
+-   **Event Calendar**: Visual calendar of scheduled events
+-   **Impact Analysis**: See how events affect trends
 
 ### 4. Moderation Queue
-- **Flagged Content**: List of content requiring review
-- **Bulk Actions**: Approve/block multiple items
-- **Moderation History**: Past decisions and actions
-- **Toxicity Trends**: Safety metrics over time
+
+-   **Flagged Content**: List of content requiring review
+-   **Bulk Actions**: Approve/block multiple items
+-   **Moderation History**: Past decisions and actions
+-   **Toxicity Trends**: Safety metrics over time
 
 ### 5. Analytics & Reports
-- **Trends Dashboard**: Real-time trending topics
-- **Emotion Analytics**: Emotion distributions and shifts
-- **Community Health**: Platform health KPIs
-- **Geo Analytics**: Wilaya-level insights
-- **User Engagement**: Engagement metrics
 
-## Technology Stack (Planned)
+-   **Trends Dashboard**: Real-time trending topics
+-   **Emotion Analytics**: Emotion distributions and shifts
+-   **Community Health**: Platform health KPIs
+-   **Geo Analytics**: Wilaya-level insights
+-   **User Engagement**: Engagement metrics
+
+## Tech Stack
 
 ### Frontend
-- **Framework**: React 18 or Vue 3
-- **UI Library**: Material-UI or Ant Design
-- **Charts**: Recharts or Chart.js
-- **State Management**: Redux or Zustand
-- **API Client**: Axios
+
+-   Next.js 14 (App Router)
+-   TypeScript
+-   TailwindCSS
+-   TanStack Query
+-   Axios
+-   Recharts
 
 ### Backend
-- **API**: FastAPI (already implemented)
-- **Authentication**: JWT tokens
-- **WebSocket**: For real-time updates
 
-## Project Structure (Planned)
+-   **API**: FastAPI (already implemented)
+-   **Authentication**: JWT tokens
+-   **WebSocket**: For real-time updates
+
+## Running Locally
+
+From the repo root (recommended):
+
+```powershell
+./run_all.ps1
+```
+
+Or standalone:
+
+```bash
+cd admin_dashboard
+npm install
+npm run dev
+```
+
+Default URL: http://localhost:3001
+
+## Environment Variables
+
+This repo uses a single env file at the repo root (`../../.env`). The dashboard reads:
+
+-   `NEXT_PUBLIC_API_URL` (e.g. http://localhost:8000)
+
+## Project Structure
 
 ```
 admin_dashboard/
@@ -78,28 +115,29 @@ The dashboard will consume these API endpoints:
 
 ```javascript
 // Pipeline management
-GET /admin/pipelines/runs
-POST /admin/pipelines/run
+GET / admin / pipelines / runs;
+POST / admin / pipelines / run;
 
 // Manual events
-GET /admin/events
-POST /admin/events
-PUT /admin/events/{id}
-DELETE /admin/events/{id}
+GET / admin / events;
+POST / admin / events;
+PUT / admin / events / { id };
+DELETE / admin / events / { id };
 
 // Moderation
-GET /admin/moderation/queue
-POST /admin/moderation/{id}/decision
+GET / admin / moderation / queue;
+POST / admin / moderation / { id } / decision;
 
 // Analytics
-GET /trends
-GET /analytics/emotion
-GET /analytics/community-health
+GET / trends;
+GET / analytics / emotion;
+GET / analytics / community - health;
 ```
 
 ## Screenshots (Mockups)
 
 ### Pipeline Dashboard
+
 ```
 ┌─────────────────────────────────────────────────────┐
 │ AlgBlogs Intelligence Platform - Admin              │
@@ -112,13 +150,14 @@ GET /analytics/community-health
 │ │ curated_...  │ RUNNING  │ 15m      │ ...      │  │
 │ └──────────────┴──────────┴──────────┴──────────┘  │
 │                                                      │
-│ Data Quality: ✅ All Checks Passed                  │
+│ Data Quality: All Checks Passed                     │
 │ Last Run: 2024-01-15 02:00:00                       │
 │                                                      │
 └─────────────────────────────────────────────────────┘
 ```
 
 ### Moderation Queue
+
 ```
 ┌─────────────────────────────────────────────────────┐
 │ Moderation Queue (12 items)                         │
@@ -142,40 +181,34 @@ GET /analytics/community-health
 ## Development Roadmap
 
 ### Phase 1 (Current)
-- [x] API endpoints implemented
-- [x] Data model defined
+
+-   [x] API endpoints implemented
+-   [x] Data model defined
 
 ### Phase 2 (Q2 2024)
-- [ ] Frontend setup and structure
-- [ ] Pipeline management UI
-- [ ] Basic authentication
-- [ ] Real-time status updates
+
+-   [ ] Frontend setup and structure
+-   [ ] Pipeline management UI
+-   [ ] Basic authentication
+-   [ ] Real-time status updates
 
 ### Phase 3 (Q3 2024)
-- [ ] DQ monitoring dashboard
-- [ ] Manual events CRUD
-- [ ] Moderation queue
-- [ ] Analytics reports
+
+-   [ ] DQ monitoring dashboard
+-   [ ] Manual events CRUD
+-   [ ] Moderation queue
+-   [ ] Analytics reports
 
 ### Phase 4 (Q4 2024)
-- [ ] Advanced visualizations
-- [ ] Role-based access control
-- [ ] Notifications and alerts
-- [ ] Export capabilities
 
-## Getting Started (Future)
+-   [ ] Advanced visualizations
+-   [ ] Role-based access control
+-   [ ] Notifications and alerts
+-   [ ] Export capabilities
 
-```bash
-# Install dependencies
-cd admin_dashboard/frontend
-npm install
+## Notes
 
-# Start development server
-npm run dev
-
-# Build for production
-npm run build
-```
+The API must be running for pages that fetch data.
 
 ## Contributing
 
@@ -184,5 +217,6 @@ Dashboard development will begin in Q2 2024. Stay tuned for updates!
 ## Contact
 
 For dashboard requirements and feature requests:
-- Email: product@algblogs.com
-- Slack: #admin-dashboard
+
+-   Email: product@algblogs.com
+-   Slack: #admin-dashboard

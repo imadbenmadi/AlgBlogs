@@ -1,0 +1,19 @@
+{
+    "run_name": "algblogs-uc-external-location-setup",
+    "tasks": [
+        {
+            "task_key": "uc_setup",
+            "notebook_task": {
+                "notebook_path": "/Shared/algblogs_uc_external_location_setup",
+                "base_parameters": {
+                    "aws_iam_role_arn": "arn:aws:iam::836763845679:role/algblogs-databricks-role-prod",
+                    "storage_credential_name": "algblogs_storage_credential",
+                    "external_location_name": "algblogs_lakehouse_prod",
+                    "bucket_url": "s3://algblogs-lakehouse-prod/",
+                    "principal": "benmadi.imed@gmail.com",
+                    "catalog_name": "algblogs_catalog"
+                }
+            }
+        }
+    ]
+}

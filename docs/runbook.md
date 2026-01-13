@@ -1,6 +1,7 @@
 # AlgBlogs Intelligence Platform - Operational Runbook
 
 ## Table of Contents
+
 1. [Daily Operations](#daily-operations)
 2. [Pipeline Execution](#pipeline-execution)
 3. [Monitoring](#monitoring)
@@ -14,32 +15,35 @@
 ### Morning Checklist (8:00 AM)
 
 1. **Check Pipeline Status**
-   ```bash
-   # View Airflow DAG status
-   airflow dags list-runs -d algblogs_daily_batch_pipeline
-   
-   # Check latest run
-   airflow dags state algblogs_daily_batch_pipeline $(date +%Y-%m-%d)
-   ```
+
+    ```bash
+    # View Airflow DAG status
+    airflow dags list-runs -d algblogs_daily_batch_pipeline
+
+    # Check latest run
+    airflow dags state algblogs_daily_batch_pipeline $(date +%Y-%m-%d)
+    ```
 
 2. **Verify Data Quality**
-   ```sql
-   -- Check DQ results
-   SELECT * FROM algblogs_catalog.metadata.pipeline_runs
-   WHERE DATE(start_time) = CURRENT_DATE
-   ORDER BY start_time DESC;
-   ```
+
+    ```sql
+    -- Check DQ results
+    SELECT * FROM algblogs_catalog.metadata.pipeline_runs
+    WHERE DATE(start_time) = CURRENT_DATE
+    ORDER BY start_time DESC;
+    ```
 
 3. **Monitor API Health**
-   ```bash
-   curl http://api.algblogs.com/
-   # Expected: {"service": "AlgBlogs Intelligence API", "status": "healthy"}
-   ```
+
+    ```bash
+    curl http://api.algblogs.com/
+    # Expected: {"service": "AlgBlogs Intelligence API", "status": "healthy"}
+    ```
 
 4. **Review Moderation Queue**
-   ```bash
-   curl "http://api.algblogs.com/admin/moderation/queue?limit=10"
-   ```
+    ```bash
+    curl "http://api.algblogs.com/admin/moderation/queue?limit=10"
+    ```
 
 ---
 
@@ -48,11 +52,13 @@
 ### Running Daily Pipeline
 
 **Automatic Execution:**
-- Runs daily at 2:00 AM Algeria time
-- Triggered by Airflow scheduler
-- Processes previous day's data
+
+-   Scheduled by Airflow (default in this repo: every 10 minutes, `*/10 * * * *`)
+-   Triggered by Airflow scheduler
+-   Processes data for the current `execution_date` (configurable)
 
 **Manual Trigger:**
+
 ```bash
 # Trigger via Airflow CLI
 airflow dags trigger algblogs_daily_batch_pipeline
@@ -81,13 +87,15 @@ curl -X POST "http://api.algblogs.com/admin/pipelines/run" \
 ```
 
 **Constraints:**
-- Maximum range: 90 days
-- Run during off-peak hours
-- Monitor cluster resources
+
+-   Maximum range: 90 days
+-   Run during off-peak hours
+-   Monitor cluster resources
 
 ### Pipeline Stages
 
 #### 1. Raw to Staged (30 min)
+
 ```bash
 # Monitor progress
 airflow tasks state algblogs_daily_batch_pipeline raw_to_staged 2024-01-15
@@ -97,12 +105,14 @@ airflow tasks logs algblogs_daily_batch_pipeline raw_to_staged 2024-01-15
 ```
 
 **Success Criteria:**
-- All raw tables processed
-- Deduplication applied
-- Wilaya names added
-- Row count within expected range
+
+-   All raw tables processed
+-   Deduplication applied
+-   Wilaya names added
+-   Row count within expected range
 
 #### 2. Enrichment (45 min)
+
 ```bash
 # Check emotion classification
 SELECT COUNT(*), AVG(anger), AVG(joy), AVG(neutral)
@@ -111,11 +121,13 @@ WHERE date = '2024-01-15';
 ```
 
 **Success Criteria:**
-- Emotion scores between 0-1
-- No null emotion values
-- Processing time < 60 min
+
+-   Emotion scores between 0-1
+-   No null emotion values
+-   Processing time < 60 min
 
 #### 3. Curated Products (30 min)
+
 ```bash
 # Verify trends generated
 SELECT trend_type, COUNT(*) as count
@@ -125,11 +137,13 @@ GROUP BY trend_type;
 ```
 
 **Success Criteria:**
-- Both event and organic trends present
-- Trend scores > 0
-- All wilayasrepresented
+
+-   Both event and organic trends present
+-   Trend scores > 0
+-   All wilayasrepresented
 
 #### 4. Feed Generation (15 min)
+
 ```bash
 # Check feed candidates
 SELECT segment_id, COUNT(*) as candidates
@@ -139,9 +153,10 @@ GROUP BY segment_id;
 ```
 
 **Success Criteria:**
-- All segments have candidates
-- Ranks are sequential
-- Scores are normalized
+
+-   All segments have candidates
+-   Ranks are sequential
+-   Scores are normalized
 
 ---
 
@@ -150,9 +165,10 @@ GROUP BY segment_id;
 ### Key Metrics
 
 #### Pipeline Health
+
 ```sql
 -- Success rate (last 7 days)
-SELECT 
+SELECT
   DATE(start_time) as date,
   COUNT(*) as total_runs,
   SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) as successful,
@@ -164,9 +180,10 @@ ORDER BY date DESC;
 ```
 
 #### Data Quality
+
 ```sql
 -- DQ pass rate
-SELECT 
+SELECT
   DATE(start_time) as date,
   AVG(CASE WHEN dq_passed THEN 1.0 ELSE 0.0 END) as dq_pass_rate
 FROM algblogs_catalog.metadata.pipeline_runs
@@ -175,9 +192,10 @@ GROUP BY DATE(start_time);
 ```
 
 #### Data Volume
+
 ```sql
 -- Daily data volume
-SELECT 
+SELECT
   date,
   COUNT(*) as post_count,
   COUNT(DISTINCT user_id) as unique_users
@@ -190,30 +208,35 @@ ORDER BY date DESC;
 ### Alerts
 
 **Critical:**
-- Pipeline failure
-- DQ check failure > 3 consecutive runs
-- API downtime > 5 min
-- Zero data ingested
+
+-   Pipeline failure
+-   DQ check failure > 3 consecutive runs
+-   API downtime > 5 min
+-   Zero data ingested
 
 **Warning:**
-- Pipeline duration > 2 hours
-- DQ check failure (single occurrence)
-- API latency > 500ms
-- Low data volume (< 50% of avg)
+
+-   Pipeline duration > 2 hours
+-   DQ check failure (single occurrence)
+-   API latency > 500ms
+-   Low data volume (< 50% of avg)
 
 ### Dashboards
 
 **Airflow UI:**
-- URL: http://airflow.algblogs.internal:8080
-- Monitor DAG runs, task status, logs
+
+-   URL: http://airflow.algblogs.internal:8080
+-   Monitor DAG runs, task status, logs
 
 **Databricks Jobs:**
-- URL: https://<workspace>.databricks.com/jobs
-- View cluster metrics, notebook outputs
+
+-   URL: https://<workspace>.databricks.com/jobs
+-   View cluster metrics, notebook outputs
 
 **CloudWatch:**
-- Metrics: S3 bucket metrics, API latency
-- Logs: Application logs, error tracking
+
+-   Metrics: S3 bucket metrics, API latency
+-   Logs: Application logs, error tracking
 
 ---
 
@@ -221,13 +244,33 @@ ORDER BY date DESC;
 
 ### Common Issues
 
+#### 0. Unity Catalog S3 Access Error (Serverless)
+
+**Symptoms:**
+
+-   Databricks job fails early with an error like:
+    -   `[NO_PARENT_EXTERNAL_LOCATION_FOR_PATH] No parent external location was found for path 's3://algblogs-lakehouse-prod/...'`
+
+**Cause:**
+
+-   Serverless compute enforces Unity Catalog credential scopes. Any direct S3 path access (table `LOCATION 's3://...'` or `spark.read.parquet('s3://...')`) must be covered by a Unity Catalog **External Location**.
+
+**Resolution:**
+
+1. Have a UC metastore admin create a Storage Credential + External Location for the bucket.
+2. Grant `READ FILES`, `WRITE FILES`, and `CREATE EXTERNAL TABLE` on that external location to the principal running the jobs.
+
+Use the ready-to-run template in [infrastructure/databricks/uc_external_location_setup.sql](../infrastructure/databricks/uc_external_location_setup.sql).
+
 #### 1. Pipeline Failure
 
 **Symptoms:**
-- Task marked as failed in Airflow
-- Email alert received
+
+-   Task marked as failed in Airflow
+-   Email alert received
 
 **Diagnosis:**
+
 ```bash
 # View task logs
 airflow tasks logs algblogs_daily_batch_pipeline <task_id> 2024-01-15
@@ -237,20 +280,23 @@ airflow tasks logs algblogs_daily_batch_pipeline <task_id> 2024-01-15
 ```
 
 **Resolution:**
+
 1. Identify error from logs
 2. Fix data issue or code bug
 3. Retry failed task:
-   ```bash
-   airflow tasks clear algblogs_daily_batch_pipeline -t <task_id> -s 2024-01-15 -e 2024-01-15
-   ```
+    ```bash
+    airflow tasks clear algblogs_daily_batch_pipeline -t <task_id> -s 2024-01-15 -e 2024-01-15
+    ```
 
 #### 2. Data Quality Failure
 
 **Symptoms:**
-- `dq_passed = false` in pipeline_runs
-- DQ report in S3
+
+-   `dq_passed = false` in pipeline_runs
+-   DQ report in S3
 
 **Diagnosis:**
+
 ```bash
 # Download DQ report
 aws s3 cp s3://algblogs-lakehouse-prod/dq-reports/posts_clean/2024-01-15/ ./dq-report/ --recursive
@@ -260,6 +306,7 @@ cat dq-report/part-00000
 ```
 
 **Resolution:**
+
 1. Review specific validation failures
 2. Check for data anomalies
 3. If expected (e.g., holiday), document and proceed
@@ -268,10 +315,12 @@ cat dq-report/part-00000
 #### 3. Missing Data
 
 **Symptoms:**
-- Zero or very low row count
-- User reports missing content
+
+-   Zero or very low row count
+-   User reports missing content
 
 **Diagnosis:**
+
 ```sql
 -- Check raw data
 SELECT COUNT(*) FROM algblogs_catalog.raw.posts
@@ -283,6 +332,7 @@ WHERE date = '2024-01-15';
 ```
 
 **Resolution:**
+
 1. If raw data missing: Check ingestion process
 2. If staging failed: Check deduplication logic
 3. Re-run pipeline after fix
@@ -290,10 +340,12 @@ WHERE date = '2024-01-15';
 #### 4. High Latency
 
 **Symptoms:**
-- API response time > 500ms
-- User complaints about slow feed
+
+-   API response time > 500ms
+-   User complaints about slow feed
 
 **Diagnosis:**
+
 ```bash
 # Check API health
 curl -w "@curl-format.txt" -o /dev/null -s http://api.algblogs.com/feed?user_id=test
@@ -303,30 +355,34 @@ curl -w "@curl-format.txt" -o /dev/null -s http://api.algblogs.com/feed?user_id=
 ```
 
 **Resolution:**
+
 1. Check if data partitions are optimized
 2. Run Iceberg compaction:
-   ```sql
-   CALL algblogs_catalog.system.rewrite_data_files('curated.feed_candidates_daily');
-   ```
+    ```sql
+    CALL algblogs_catalog.system.rewrite_data_files('curated.feed_candidates_daily');
+    ```
 3. Add caching layer (Redis)
 
 #### 5. Emotion Classification Errors
 
 **Symptoms:**
-- All emotion scores are neutral
-- Processing time significantly increased
+
+-   All emotion scores are neutral
+-   Processing time significantly increased
 
 **Diagnosis:**
+
 ```python
 # Test emotion model
 from transformers import pipeline
-classifier = pipeline("text-classification", 
+classifier = pipeline("text-classification",
                      model="j-hartmann/emotion-english-distilroberta-base")
 result = classifier("I am very happy today!")
 print(result)
 ```
 
 **Resolution:**
+
 1. Check model cache: `/dbfs/mnt/models/emotion_classifier`
 2. Re-download model if corrupted
 3. Increase cluster timeout settings
@@ -340,64 +396,70 @@ print(result)
 **Sunday 10:00 PM:**
 
 1. **Iceberg Table Optimization**
-   ```sql
-   -- Compact small files
-   CALL algblogs_catalog.system.rewrite_data_files('staged.posts_clean');
-   CALL algblogs_catalog.system.rewrite_data_files('curated.feed_candidates_daily');
-   
-   -- Remove old snapshots (keep 7 days)
-   CALL algblogs_catalog.system.expire_snapshots('staged.posts_clean', 
-        TIMESTAMP '2024-01-08 00:00:00');
-   ```
+
+    ```sql
+    -- Compact small files
+    CALL algblogs_catalog.system.rewrite_data_files('staged.posts_clean');
+    CALL algblogs_catalog.system.rewrite_data_files('curated.feed_candidates_daily');
+
+    -- Remove old snapshots (keep 7 days)
+    CALL algblogs_catalog.system.expire_snapshots('staged.posts_clean',
+         TIMESTAMP '2024-01-08 00:00:00');
+    ```
 
 2. **Data Retention**
-   ```sql
-   -- Archive old raw data (already handled by S3 lifecycle)
-   -- Delete old DQ reports
-   aws s3 rm s3://algblogs-lakehouse-prod/dq-reports/ \
-     --recursive --exclude "*" --include "$(date -d '30 days ago' +%Y-%m-%d)*"
-   ```
+
+    ```sql
+    -- Archive old raw data (already handled by S3 lifecycle)
+    -- Delete old DQ reports
+    aws s3 rm s3://algblogs-lakehouse-prod/dq-reports/ \
+      --recursive --exclude "*" --include "$(date -d '30 days ago' +%Y-%m-%d)*"
+    ```
 
 3. **Performance Review**
-   - Review slowest queries
-   - Optimize partition strategy
-   - Update cluster configurations
+    - Review slowest queries
+    - Optimize partition strategy
+    - Update cluster configurations
 
 ### Monthly Tasks
 
 **1st of Month:**
 
 1. **Cost Review**
-   - Analyze AWS cost explorer
-   - Review Databricks DBU usage
-   - Optimize resource allocation
+
+    - Analyze AWS cost explorer
+    - Review Databricks DBU usage
+    - Optimize resource allocation
 
 2. **Capacity Planning**
-   - Review data growth trends
-   - Forecast storage needs
-   - Plan cluster scaling
+
+    - Review data growth trends
+    - Forecast storage needs
+    - Plan cluster scaling
 
 3. **Security Audit**
-   - Review IAM permissions
-   - Rotate API keys
-   - Check access logs
+    - Review IAM permissions
+    - Rotate API keys
+    - Check access logs
 
 ### Quarterly Tasks
 
 1. **Disaster Recovery Test**
-   - Test backup restoration
-   - Verify time travel capability
-   - Run failover procedures
+
+    - Test backup restoration
+    - Verify time travel capability
+    - Run failover procedures
 
 2. **Performance Benchmarking**
-   - Measure end-to-end latency
-   - Compare against SLAs
-   - Document improvements
+
+    - Measure end-to-end latency
+    - Compare against SLAs
+    - Document improvements
 
 3. **Documentation Update**
-   - Review and update runbooks
-   - Document new features
-   - Update architecture diagrams
+    - Review and update runbooks
+    - Document new features
+    - Update architecture diagrams
 
 ---
 
@@ -406,44 +468,49 @@ print(result)
 ### Complete System Outage
 
 1. **Assess Impact**
-   - Check all components (S3, Databricks, Airflow, API)
-   - Identify root cause
+
+    - Check all components (S3, Databricks, Airflow, API)
+    - Identify root cause
 
 2. **Notify Stakeholders**
-   - Send incident notification
-   - Update status page
+
+    - Send incident notification
+    - Update status page
 
 3. **Recovery Steps**
-   ```bash
-   # 1. Check S3 access
-   aws s3 ls s3://algblogs-lakehouse-prod/
-   
-   # 2. Restart Airflow
-   systemctl restart airflow-webserver
-   systemctl restart airflow-scheduler
-   
-   # 3. Restart API
-   kubectl rollout restart deployment/algblogs-api
-   
-   # 4. Trigger pipeline
-   airflow dags trigger algblogs_daily_batch_pipeline
-   ```
+
+    ```bash
+    # 1. Check S3 access
+    aws s3 ls s3://algblogs-lakehouse-prod/
+
+    # 2. Restart Airflow
+    systemctl restart airflow-webserver
+    systemctl restart airflow-scheduler
+
+    # 3. Restart API
+    kubectl rollout restart deployment/algblogs-api
+
+    # 4. Trigger pipeline
+    airflow dags trigger algblogs_daily_batch_pipeline
+    ```
 
 4. **Post-Incident**
-   - Document root cause
-   - Implement preventive measures
-   - Conduct retrospective
+    - Document root cause
+    - Implement preventive measures
+    - Conduct retrospective
 
 ---
 
 ## Contact Information
 
 **On-Call Schedule:**
-- Primary: data-engineering-primary@algblogs.com
-- Secondary: data-engineering-secondary@algblogs.com
-- Escalation: engineering-manager@algblogs.com
+
+-   Primary: data-engineering-primary@algblogs.com
+-   Secondary: data-engineering-secondary@algblogs.com
+-   Escalation: engineering-manager@algblogs.com
 
 **Support Channels:**
-- Slack: #data-engineering
-- PagerDuty: AlgBlogs Data Platform
-- Email: data-platform@algblogs.com
+
+-   Slack: #data-engineering
+-   PagerDuty: AlgBlogs Data Platform
+-   Email: data-platform@algblogs.com

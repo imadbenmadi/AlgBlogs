@@ -1,0 +1,8 @@
+{
+    "changes": [
+        {
+            "principal": "benmadi.imed@gmail.com",
+            "add": ["READ FILES", "WRITE FILES", "CREATE EXTERNAL TABLE"]
+        }
+    ]
+}

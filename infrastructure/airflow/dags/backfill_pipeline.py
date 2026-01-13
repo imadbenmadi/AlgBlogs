@@ -9,7 +9,38 @@ from airflow.providers.databricks.operators.databricks import DatabricksSubmitRu
 from airflow.operators.python import PythonOperator
 
 
-NOTEBOOK_BASE_PATH = os.getenv('DATABRICKS_NOTEBOOK_BASE_PATH', '/Repos/AlgBlogs').rstrip('/')
+def _default_notebook_base_path() -> str:
+    # Databricks Repos paths are typically user-scoped: /Repos/<email>/<repo>
+    # Allow explicit override via env vars for other users/workspaces.
+    return (
+        os.getenv('DATABRICKS_NOTEBOOK_BASE_PATH')
+        or os.getenv('DATABRICKS_REPO_PATH')
+        or '/Repos/benmadi.imed@gmail.com/AlgBlogs'
+    )
+
+
+NOTEBOOK_BASE_PATH = _default_notebook_base_path().rstrip('/')
+
+
+def _serverless_submit_payload(*, run_name: str, task_key: str, notebook_path: str, base_parameters: dict) -> dict:
+    """Create a Databricks Jobs submit-run payload for serverless-only workspaces.
+
+    This Databricks workspace runs Jobs on serverless compute by default and
+    rejects explicit cluster specifications. Omit compute configuration entirely
+    and only provide the notebook task.
+    """
+    return {
+        "run_name": run_name,
+        "tasks": [
+            {
+                "task_key": task_key,
+                "notebook_task": {
+                    "notebook_path": notebook_path,
+                    "base_parameters": base_parameters,
+                },
+            }
+        ],
+    }
 
 default_args = {
     'owner': 'algblogs-data-team',
@@ -66,60 +97,51 @@ validate_params = PythonOperator(
 backfill_raw_to_staged = DatabricksSubmitRunOperator(
     task_id='backfill_raw_to_staged',
     databricks_conn_id='databricks_default',
-    new_cluster={
-        'spark_version': '13.3.x-scala2.12',
-        'node_type_id': 'i3.xlarge',
-        'num_workers': 4,
-    },
-    notebook_task={
-        'notebook_path': f"{NOTEBOOK_BASE_PATH}/pipelines/raw_to_staged/main",
-        'base_parameters': {
+    json=_serverless_submit_payload(
+        run_name='algblogs-backfill-raw-to-staged',
+        task_key='backfill_raw_to_staged',
+        notebook_path=f"{NOTEBOOK_BASE_PATH}/pipelines/raw_to_staged/main",
+        base_parameters={
             'start_date': "{{ dag_run.conf.get('start_date') }}",
             'end_date': "{{ dag_run.conf.get('end_date') }}",
             'mode': 'backfill',
             'notebook_base_path': NOTEBOOK_BASE_PATH,
         },
-    },
+    ),
     dag=dag,
 )
 
 backfill_enrichment = DatabricksSubmitRunOperator(
     task_id='backfill_enrichment',
     databricks_conn_id='databricks_default',
-    new_cluster={
-        'spark_version': '13.3.x-scala2.12',
-        'node_type_id': 'i3.xlarge',
-        'num_workers': 4,
-    },
-    notebook_task={
-        'notebook_path': f"{NOTEBOOK_BASE_PATH}/pipelines/enrichment/main",
-        'base_parameters': {
+    json=_serverless_submit_payload(
+        run_name='algblogs-backfill-enrichment',
+        task_key='backfill_enrichment',
+        notebook_path=f"{NOTEBOOK_BASE_PATH}/pipelines/enrichment/main",
+        base_parameters={
             'start_date': "{{ dag_run.conf.get('start_date') }}",
             'end_date': "{{ dag_run.conf.get('end_date') }}",
             'mode': 'backfill',
             'notebook_base_path': NOTEBOOK_BASE_PATH,
         },
-    },
+    ),
     dag=dag,
 )
 
 backfill_curated = DatabricksSubmitRunOperator(
     task_id='backfill_curated',
     databricks_conn_id='databricks_default',
-    new_cluster={
-        'spark_version': '13.3.x-scala2.12',
-        'node_type_id': 'i3.xlarge',
-        'num_workers': 4,
-    },
-    notebook_task={
-        'notebook_path': f"{NOTEBOOK_BASE_PATH}/pipelines/curated/backfill_all",
-        'base_parameters': {
+    json=_serverless_submit_payload(
+        run_name='algblogs-backfill-curated',
+        task_key='backfill_curated',
+        notebook_path=f"{NOTEBOOK_BASE_PATH}/pipelines/curated/backfill_all",
+        base_parameters={
             'start_date': "{{ dag_run.conf.get('start_date') }}",
             'end_date': "{{ dag_run.conf.get('end_date') }}",
             'mode': 'backfill',
             'notebook_base_path': NOTEBOOK_BASE_PATH,
         },
-    },
+    ),
     dag=dag,
 )
 

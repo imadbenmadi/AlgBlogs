@@ -36,7 +36,7 @@ RAW (Bronze)          STAGED (Silver)        CURATED (Gold)
 -   **Orchestration**: Apache Airflow
 -   **API**: FastAPI with PySpark backend
 -   **ML/AI**: Transformers, PyTorch
--   **Data Quality**: Great Expectations
+-   **Data Quality**: Spark-based validator (Great Expectations suites are reference artifacts)
 -   **IaC**: Terraform
 
 ## Repository Structure
@@ -56,13 +56,13 @@ AlgBlogs/
 │   ├── raw/                # Raw layer schemas
 │   ├── staged/             # Staged layer schemas
 │   └── curated/            # Curated layer schemas
-├── data_quality/           # Great Expectations config
+├── data_quality/           # Reference DQ suites (Great Expectations JSON)
 │   ├── expectations/       # DQ expectation suites
-│   └── checkpoints/        # DQ checkpoints
+│   └── README.md
 ├── api/                    # REST API
 │   ├── main.py            # FastAPI application
 │   └── requirements.txt   # Python dependencies
-├── admin_dashboard/        # Admin dashboard (planned)
+├── admin_dashboard/        # Admin dashboard (Next.js)
 └── docs/                   # Documentation
     ├── architecture.md    # Architecture documentation
     ├── runbook.md        # Operational runbook
@@ -77,14 +77,39 @@ AlgBlogs/
 
 -   AWS Account with appropriate permissions
 -   Databricks workspace
--   Python 3.11+
+-   Python 3.10+
 -   Terraform 1.0+
+
+### Local Dev (API + Both UIs)
+
+run the FastAPI backend and both Next.js apps locally (without the full cloud stack):
+
+```powershell
+# From the repo root
+./run_all.ps1
+
+# Stop only the processes started by the launcher
+./stop_all.ps1
+
+# Optional: run a repeatable end-to-end smoke test
+./smoke_test.ps1
+```
+
+This repo uses a single env file at the repo root:
+
+-   Copy `.env.example` → `.env`
+-   `run_all.ps1` loads `.env` automatically for API + both UIs
 
 ### 1. Infrastructure Setup
 
 ```bash
 # Navigate to terraform directory
 cd infrastructure/terraform
+
+# IMPORTANT: terraform init uses an S3 backend and requires AWS credentials.
+# On Windows, `.env` files are not auto-loaded into your shell.
+# Either run `aws configure` (recommended) OR in PowerShell load your .env into env vars:
+#   ./scripts/load_env.ps1 -Path .env
 
 # Initialize Terraform
 terraform init
@@ -164,7 +189,10 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 
 ## Data Pipeline Flow
 
-### Daily Batch Pipeline (Runs at 2 AM)
+### Daily Batch Pipeline (Runs every 10 minutes by default)
+
+The default schedule is configured in the Airflow DAG as `*/10 * * * *`.
+If you want a true daily run (e.g. 2 AM), change `schedule_interval` in the DAG.
 
 1. **Raw to Staged** (30 min)
 
@@ -192,7 +220,7 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 
 5. **Data Quality** (15 min)
 
-    - Great Expectations checks
+    - Data quality checks (custom validator; GE suites live in `data_quality/expectations`)
     - DQ report generation
 
 6. **Metadata Recording** (5 min)
@@ -292,7 +320,7 @@ source venv/bin/activate
 
 # Install dependencies
 pip install -r api/requirements.txt
-pip install pyspark great-expectations
+pip install pyspark
 
 # Run tests (when available)
 pytest tests/
@@ -347,7 +375,7 @@ See [docs/runbook.md](docs/runbook.md) for detailed troubleshooting.
 
 ## Roadmap
 
-### Phase 1 (Q1 2024) ✅
+### Phase 1 (Q1 2024)
 
 -   [x] Infrastructure setup
 -   [x] Core pipelines
@@ -356,7 +384,7 @@ See [docs/runbook.md](docs/runbook.md) for detailed troubleshooting.
 
 ### Phase 2 (Q2 2024)
 
--   [ ] Admin dashboard
+-   [x] Admin dashboard
 -   [ ] Real-time streaming
 -   [ ] Advanced ML models
 -   [ ] Mobile API

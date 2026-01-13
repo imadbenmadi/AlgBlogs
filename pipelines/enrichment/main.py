@@ -56,6 +56,7 @@ def _daterange(start_date: str, end_date: str):
 
 
 execution_mode = get_execution_mode()
+notebook_base_path = _get_widget("notebook_base_path")
 
 if execution_mode == "backfill":
     start_date = _get_widget("start_date")
@@ -81,7 +82,11 @@ for execution_date in execution_dates:
     dbutils.notebook.run(
         "./emotion_classification",
         timeout_seconds=7200,
-        arguments={"execution_date": execution_date, "mode": execution_mode},
+        arguments={
+            "execution_date": execution_date,
+            "mode": execution_mode,
+            "notebook_base_path": notebook_base_path,
+        },
     )
 
 # COMMAND ----------
@@ -90,7 +95,11 @@ for execution_date in execution_dates:
     dbutils.notebook.run(
         "./topic_normalization",
         timeout_seconds=3600,
-        arguments={"execution_date": execution_date, "mode": execution_mode},
+        arguments={
+            "execution_date": execution_date,
+            "mode": execution_mode,
+            "notebook_base_path": notebook_base_path,
+        },
     )
 
 # COMMAND ----------

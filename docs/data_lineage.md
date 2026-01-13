@@ -7,6 +7,7 @@ This document describes the data lineage and transformations across the AlgBlogs
 ## Lineage Tracking Approach
 
 We implement lineage tracking through:
+
 1. **Schema evolution tracking** via Iceberg metadata
 2. **Pipeline metadata** in dedicated tracking tables
 3. **Transformation documentation** in code comments
@@ -16,18 +17,18 @@ We implement lineage tracking through:
 
 ### Primary Sources
 
-| Source | Type | Frequency | Volume | Owner |
-|--------|------|-----------|--------|-------|
-| Application Database | PostgreSQL Export | Hourly | ~500 posts/hour | Backend Team |
-| Engagement Events | Kafka Stream | Real-time | ~2K events/hour | Analytics Team |
-| Manual Events | Admin API | Ad-hoc | ~10 events/day | Operations Team |
+| Source               | Type                                                       | Frequency         | Volume                    | Owner           |
+| -------------------- | ---------------------------------------------------------- | ----------------- | ------------------------- | --------------- |
+| Application Database | PostgreSQL Export                                          | Hourly            | ~500 posts/hour           | Backend Team    |
+| Engagement Events    | JSONL event drops (API writes to S3 raw or local fallback) | Batch / on-demand | ~2K events/hour (example) | Analytics Team  |
+| Manual Events        | Admin API                                                  | Ad-hoc            | ~10 events/day            | Operations Team |
 
 ### Data Freshness
 
-- **Raw Layer**: < 1 hour latency
-- **Staged Layer**: Updated daily at 2 AM
-- **Curated Layer**: Updated daily at 3 AM
-- **API Layer**: Real-time reads from curated layer
+-   **Raw Layer**: near-immediate when events are written
+-   **Staged Layer**: updated on each pipeline run (default schedule in this repo is every 10 minutes)
+-   **Curated Layer**: updated on each pipeline run (downstream of staged/enrichment)
+-   **API Layer**: Real-time reads from curated layer
 
 ## Lineage Diagrams
 
@@ -97,10 +98,11 @@ We implement lineage tracking through:
 
 ```
 ┌─────────────────────┐
-│ Event Stream        │
-│ (Kafka)             │
+│ Engagement Events   │
+│ (JSONL drops; Kafka │
+│ optional)           │
 └──────────┬──────────┘
-           │ Stream to S3
+           │ Land to S3 raw
            │
 ┌──────────▼──────────┐
 │ RAW: engagement_... │
@@ -268,41 +270,46 @@ df_with_wilaya = df.withColumn(
 #### If `posts_clean` Schema Changes:
 
 **Direct Impact:**
-- `posts_enriched` (enrichment pipeline)
-- `topic_trends_daily` (curated trends pipeline)
-- `feed_candidates_daily` (feed generation pipeline)
+
+-   `posts_enriched` (enrichment pipeline)
+-   `topic_trends_daily` (curated trends pipeline)
+-   `feed_candidates_daily` (feed generation pipeline)
 
 **Indirect Impact:**
-- API `/feed` endpoint
-- Admin dashboard analytics
+
+-   API `/feed` endpoint
+-   Admin dashboard analytics
 
 **Mitigation:**
-- Schema evolution via Iceberg
-- Backward compatibility checks
-- Staged rollout
+
+-   Schema evolution via Iceberg
+-   Backward compatibility checks
+-   Staged rollout
 
 #### If `emotion_classifier` Model Changes:
 
 **Impact:**
-- `posts_enriched.anger/joy/fear/sadness/neutral`
-- `topic_emotion_daily` aggregations
-- `feed_candidates_daily.emotion_balance`
+
+-   `posts_enriched.anger/joy/fear/sadness/neutral`
+-   `topic_emotion_daily` aggregations
+-   `feed_candidates_daily.emotion_balance`
 
 **Mitigation:**
-- A/B test new model
-- Compare distributions
-- Gradual rollout
+
+-   A/B test new model
+-   Compare distributions
+-   Gradual rollout
 
 ## Data Retention & Archival
 
 ### Retention Policy
 
-| Layer | Retention | Archive | Justification |
-|-------|-----------|---------|---------------|
-| Raw | 2 years | Glacier after 1 year | Compliance, reprocessing |
-| Staged | 1 year | Delete after 1 year | Derived from raw |
-| Curated | 3 years | IA after 1 year | Historical analysis |
-| Metadata | 5 years | No archival | Audit trail |
+| Layer    | Retention | Archive              | Justification            |
+| -------- | --------- | -------------------- | ------------------------ |
+| Raw      | 2 years   | Glacier after 1 year | Compliance, reprocessing |
+| Staged   | 1 year    | Delete after 1 year  | Derived from raw         |
+| Curated  | 3 years   | IA after 1 year      | Historical analysis      |
+| Metadata | 5 years   | No archival          | Audit trail              |
 
 ### Time Travel
 
@@ -345,7 +352,7 @@ WHERE post_id = 'abc123';
 
 ```sql
 -- Pipeline runs for a specific date
-SELECT 
+SELECT
   pipeline_name,
   start_time,
   end_time,
@@ -361,7 +368,7 @@ ORDER BY start_time;
 
 ```sql
 -- Track DQ failures over time
-SELECT 
+SELECT
   DATE(start_time) as date,
   pipeline_name,
   dq_passed,
@@ -377,12 +384,14 @@ LIMIT 50;
 ### Iceberg Metadata
 
 Iceberg automatically tracks:
-- Schema evolution history
-- Partition evolution
-- Snapshot lineage
-- File-level statistics
+
+-   Schema evolution history
+-   Partition evolution
+-   Snapshot lineage
+-   File-level statistics
 
 Access via:
+
 ```sql
 -- Schema history
 SELECT * FROM algblogs_catalog.staged.posts_clean.history;
@@ -397,18 +406,20 @@ SELECT * FROM algblogs_catalog.staged.posts_clean.files;
 ### Custom Metadata
 
 Stored in `pipeline_runs` table:
-- Run ID (UUID)
-- Pipeline name
-- Execution timestamps
-- Row counts (input/output)
-- Data quality results
-- Error messages
+
+-   Run ID (UUID)
+-   Pipeline name
+-   Execution timestamps
+-   Row counts (input/output)
+-   Data quality results
+-   Error messages
 
 ## Compliance & Auditing
 
 ### GDPR Compliance
 
 **Right to be Forgotten:**
+
 ```sql
 -- Delete user data across all tables
 DELETE FROM algblogs_catalog.raw.posts WHERE user_id = 'user123';
@@ -417,6 +428,7 @@ DELETE FROM algblogs_catalog.staged.posts_clean WHERE user_id = 'user123';
 ```
 
 **Data Access Audit:**
+
 ```sql
 -- Track who accessed what data
 SELECT * FROM audit_logs
@@ -428,6 +440,7 @@ WHERE table_name = 'posts_clean'
 ### Change Tracking
 
 All changes tracked via:
+
 1. Git commits for code changes
 2. Iceberg snapshots for data changes
 3. Pipeline metadata for transformation changes
@@ -445,16 +458,19 @@ All changes tracked via:
 ### Implementation Roadmap
 
 **Phase 1 (Current):**
-- Manual documentation
-- Pipeline metadata tracking
-- Iceberg built-in features
+
+-   Manual documentation
+-   Pipeline metadata tracking
+-   Iceberg built-in features
 
 **Phase 2 (Q2 2024):**
-- OpenLineage integration
-- Automated lineage capture
-- Lineage API
+
+-   OpenLineage integration
+-   Automated lineage capture
+-   Lineage API
 
 **Phase 3 (Q3 2024):**
-- Lineage visualization UI
-- Impact analysis automation
-- Real-time lineage tracking
+
+-   Lineage visualization UI
+-   Impact analysis automation
+-   Real-time lineage tracking

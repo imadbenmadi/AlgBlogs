@@ -26,7 +26,7 @@ pipeline_runs_table_properties = {
 pipeline_runs_partition_spec = ["date(start_time)"]
 
 pipeline_runs_ddl = """
-CREATE TABLE IF NOT EXISTS algblogs_catalog.metadata.pipeline_runs (
+CREATE TABLE IF NOT EXISTS `algblogs_catalog`.`metadata`.`pipeline_runs` (
     run_id STRING NOT NULL,
     pipeline_name STRING NOT NULL,
     start_time TIMESTAMP NOT NULL,

@@ -1,0 +1,16 @@
+{
+    "run_name": "algblogs-serverless-smoke",
+    "tasks": [
+        {
+            "task_key": "smoke",
+            "notebook_task": {
+                "notebook_path": "/Repos/benmadi.imed@gmail.com/AlgBlogs/pipelines/raw_to_staged/main",
+                "base_parameters": {
+                    "execution_date": "2026-01-08",
+                    "mode": "daily",
+                    "notebook_base_path": "/Repos/benmadi.imed@gmail.com/AlgBlogs"
+                }
+            }
+        }
+    ]
+}

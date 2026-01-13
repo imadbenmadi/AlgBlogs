@@ -19,7 +19,6 @@ comments_raw_schema = StructType([
 comments_raw_table_properties = {
     "format-version": "2",
     "write.format.default": "parquet",
-    "write.parquet.compression-codec": "snappy",
 }
 
 comments_raw_partition_spec = ["date(created_at)"]
@@ -31,7 +30,7 @@ Immutable, append-only table.
 """
 
 comments_raw_ddl = """
-CREATE TABLE IF NOT EXISTS algblogs_catalog.raw.comments (
+CREATE TABLE IF NOT EXISTS `algblogs_catalog`.`raw`.`comments` (
     comment_id STRING NOT NULL,
     post_id STRING NOT NULL,
     user_id STRING NOT NULL,
@@ -46,7 +45,6 @@ PARTITIONED BY (days(created_at))
 TBLPROPERTIES (
     'format-version' = '2',
     'write.format.default' = 'parquet',
-    'write.parquet.compression-codec' = 'snappy'
 )
 LOCATION 's3://algblogs-lakehouse-prod/raw/comments/'
 """

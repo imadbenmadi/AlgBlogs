@@ -28,7 +28,7 @@ community_health_daily_table_properties = {
 community_health_daily_partition_spec = ["date"]
 
 community_health_daily_ddl = """
-CREATE TABLE IF NOT EXISTS algblogs_catalog.curated.community_health_daily (
+CREATE TABLE IF NOT EXISTS `algblogs_catalog`.`curated`.`community_health_daily` (
     date STRING NOT NULL,
     wilaya_id INT,
     wilaya_name STRING,

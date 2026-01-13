@@ -3,7 +3,7 @@ Staged manual events clean schema definition
 """
 from pyspark.sql.types import (
     StructType, StructField, StringType, TimestampType,
-    IntegerType, ArrayType
+    IntegerType, ArrayType, DateType
 )
 
 manual_events_clean_schema = StructType([
@@ -12,7 +12,7 @@ manual_events_clean_schema = StructType([
     StructField("title", StringType(), nullable=False),
     StructField("start_time", TimestampType(), nullable=False),
     StructField("end_time", TimestampType(), nullable=True),
-    StructField("date", StringType(), nullable=False),
+    StructField("date", DateType(), nullable=False),
     StructField("wilaya_id", IntegerType(), nullable=True),
     StructField("wilaya_name", StringType(), nullable=True),
     StructField("keywords", ArrayType(StringType()), nullable=False),
@@ -25,8 +25,6 @@ manual_events_clean_schema = StructType([
 
 manual_events_clean_table_properties = {
     "format-version": "2",
-    "write.format.default": "parquet",
-    "write.parquet.compression-codec": "snappy",
 }
 
 manual_events_clean_partition_spec = ["date", "event_type"]
@@ -37,13 +35,13 @@ National events have null wilaya_id/wilaya_name.
 """
 
 manual_events_clean_ddl = """
-CREATE TABLE IF NOT EXISTS algblogs_catalog.staged.manual_events_clean (
+CREATE TABLE IF NOT EXISTS `algblogs_catalog`.`staged`.`manual_events_clean` (
     event_id STRING NOT NULL,
     event_type STRING NOT NULL,
     title STRING NOT NULL,
     start_time TIMESTAMP NOT NULL,
     end_time TIMESTAMP,
-    date STRING NOT NULL,
+    date DATE NOT NULL,
     wilaya_id INT,
     wilaya_name STRING,
     keywords ARRAY<STRING> NOT NULL,
@@ -56,9 +54,6 @@ CREATE TABLE IF NOT EXISTS algblogs_catalog.staged.manual_events_clean (
 USING iceberg
 PARTITIONED BY (date, event_type)
 TBLPROPERTIES (
-    'format-version' = '2',
-    'write.format.default' = 'parquet',
-    'write.parquet.compression-codec' = 'snappy'
+    'format-version' = '2'
 )
-LOCATION 's3://algblogs-lakehouse-prod/staged/manual_events_clean/'
 """

@@ -2,11 +2,101 @@
 
 This directory contains Apache Airflow DAG definitions for orchestrating the AlgBlogs data pipelines.
 
+## Apache Airflow — concise explanation
+
+![Image](https://airflow.apache.org/docs/apache-airflow/stable/_images/diagram_basic_airflow_architecture.png)
+
+![Image](https://airflow.apache.org/docs/apache-airflow/2.2.4/_images/arch-diag-basic.png)
+
+![Image](https://airflow.apache.org/docs/apache-airflow/stable/_images/latest_only_with_trigger.png)
+
+### What is Apache Airflow?
+
+Apache Airflow is a **workflow orchestration tool**.
+It is used to **schedule, run, monitor, and manage data pipelines** (ETL, ML pipelines, batch jobs, etc.).
+
+Key idea:
+
+-   You **define workflows as code (Python)**
+-   Airflow **executes tasks in the right order**, with retries, logging, and monitoring
+
+It **does not process data itself**.
+It **orchestrates** tools like Spark, Flink, Databricks, SQL, Python scripts, APIs, etc.
+
+---
+
+### What is a DAG?
+
+**DAG = Directed Acyclic Graph**
+
+In Airflow, a DAG is:
+
+-   A **workflow definition**
+-   Written in **Python**
+-   Describes **tasks + dependencies**
+
+**Directed** → tasks have direction (A → B)
+**Acyclic** → no infinite loops
+**Graph** → tasks connected by dependencies
+
+Example logic:
+
+```
+Extract data  →  Transform data  →  Load data
+```
+
+Each box = **Task**
+Each arrow = **Dependency**
+
+---
+
+### DAG components (important)
+
+-   **DAG**: the whole workflow
+-   **Task**: one unit of work (Python, Bash, Spark job, SQL, etc.)
+-   **Operator**: defines _how_ a task runs (PythonOperator, BashOperator, SparkSubmitOperator…)
+-   **Scheduler**: decides _when_ tasks run
+-   **Executor**: decides _where_ tasks run
+-   **Web UI**: monitoring, logs, retries
+
+---
+
+### Why Airflow is used (real reasons)
+
+-   Complex pipelines with **many dependencies**
+-   **Retries & failure handling**
+-   **Backfilling** (run past dates)
+-   **Monitoring & observability**
+-   Production-grade orchestration
+
+Typical use cases:
+
+-   Daily ETL pipelines
+-   ML training + evaluation workflows
+-   Data ingestion from APIs
+-   Orchestrating Spark / Databricks / Flink jobs
+
+---
+
+### One-sentence summary
+
+> **Airflow orchestrates workflows; DAGs define the workflow structure and dependencies in Python.**
+
+---
+
+---
+
+---
+
+---
+
+---
+
 ## DAGs
 
 ### 1. daily_batch_pipeline
 
-**Schedule**: Daily at 2 AM  
+**Schedule**: Every 10 minutes by default (`*/10 * * * *`, configurable)  
 **Description**: Main production pipeline for daily batch processing
 
 **Tasks**:
@@ -54,17 +144,20 @@ Airflow on Windows via `pip install apache-airflow` is often painful. The easies
 ```bash
 cd infrastructure/airflow
 
+# This repo uses a single env file at the repo root: ../../.env
+# Docker Compose loads it automatically via `env_file` in docker-compose.yaml.
+
 # Optional: configure Databricks integration (recommended)
 # - DATABRICKS_HOST: e.g. https://dbc-xxxx.cloud.databricks.com
 # - DATABRICKS_TOKEN: a Databricks PAT
 # - DATABRICKS_NOTEBOOK_BASE_PATH: where notebooks live in your workspace
-#   Example if you imported this repo into Workspace:
-#   /Workspace/Users/<you>/Algblogs
+#   Typical Databricks Repos path:
+#   /Repos/<your-email>/AlgBlogs
 #
 # PowerShell example:
 # $env:DATABRICKS_HOST = "https://dbc-xxxx.cloud.databricks.com"
 # $env:DATABRICKS_TOKEN = "dapi..."
-# $env:DATABRICKS_NOTEBOOK_BASE_PATH = "/Workspace/Users/<you>/Algblogs"
+# $env:DATABRICKS_NOTEBOOK_BASE_PATH = "/Repos/<you>/AlgBlogs"
 
 # Initialize database + create admin user (admin/admin)
 docker compose -f docker-compose.yaml up airflow-init
@@ -76,6 +169,12 @@ docker compose -f docker-compose.yaml up
 Open Airflow UI:
 
 -   http://localhost:8080 (login: `admin` / `admin`)
+
+Note: on first startup (or after a reset), the webserver can take ~30–90s to become ready. If you see a transient “connection was closed unexpectedly”, wait a moment and retry, or poll the health endpoint until it returns 200:
+
+```bash
+curl -f http://localhost:8080/health
+```
 
 If `DATABRICKS_HOST` and `DATABRICKS_TOKEN` are set, `airflow-init` will also create the Airflow connection `databricks_default` automatically.
 
@@ -145,7 +244,7 @@ airflow scheduler
 
 ### Daily Pipeline (Auto)
 
-Runs automatically at 2 AM daily. Can also be manually triggered:
+Runs automatically on its configured schedule (default: every 10 minutes). Can also be manually triggered:
 
 ```bash
 airflow dags trigger algblogs_daily_batch_pipeline

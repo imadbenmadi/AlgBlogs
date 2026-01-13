@@ -4,42 +4,39 @@ This directory contains Databricks workspace configuration and initialization sc
 
 ## Files
 
-- `workspace_config.yaml`: Main workspace configuration including clusters, libraries, jobs
-- `init_cluster.sh`: Cluster initialization script for installing dependencies and models
+-   `workspace_config.yaml`: Main workspace configuration including clusters, libraries, jobs
+-   `init_cluster.sh`: Cluster initialization script for installing dependencies and models
 
-## Cluster Configuration
+## Compute Model
 
-### Batch Processing Cluster
-- **Name**: algblogs-batch-cluster
-- **Type**: Autoscaling (2-8 workers)
-- **Node Type**: i3.xlarge
-- **Spark Version**: 13.3.x (Scala 2.12)
-- **Auto-termination**: 30 minutes
+This project is compatible with **serverless-only Databricks workspaces**.
 
-### Streaming Cluster
-- **Name**: algblogs-streaming-cluster
-- **Type**: Fixed (3 workers)
-- **Node Type**: i3.xlarge
+-   Jobs are submitted via `jobs/runs/submit` without specifying compute.
+-   Storage access is expected to be via **Unity Catalog external locations / storage credentials**.
 
 ## Libraries
 
 ### Maven Dependencies
-- Apache Iceberg 1.4.2 (Spark runtime)
-- AWS SDK 2.20.0
+
+-   Apache Iceberg 1.4.2 (Spark runtime)
+-   AWS SDK 2.20.0
 
 ### Python Packages
-- great-expectations 0.18.0
-- pydantic 2.0.0
-- transformers 4.35.0
-- torch 2.1.0
-- scikit-learn 1.3.0
+
+-   great-expectations 0.18.0 (optional; suites exist as reference artifacts)
+-   pydantic 2.0.0
+-   transformers 4.35.0
+-   torch 2.1.0
+-   scikit-learn 1.3.0
 
 ## Jobs
 
 ### daily_batch_pipeline
-Scheduled daily at 2 AM (Africa/Algiers timezone)
+
+Scheduled by Airflow (default in this repo: every 10 minutes, configurable)
 
 **Task Flow**:
+
 1. raw_to_staged → Cleaning and standardization
 2. enrichment → Emotion classification and topic normalization
 3. curated_trends → Trend intelligence (event-based + organic)
@@ -52,10 +49,16 @@ Scheduled daily at 2 AM (Africa/Algiers timezone)
 ### 1. Configure Databricks CLI
 
 ```bash
-databricks configure --token
+databricks auth login --host https://dbc-xxxx.cloud.databricks.com
 ```
 
-### 2. Create Secret Scope
+Note: Some serverless-only workspaces reject explicit Jobs `compute` / task `compute_key` fields on `jobs/runs/submit`. The JSON submit-run templates in this folder are written to work in those environments by relying on workspace-default serverless compute.
+
+### 2. Unity Catalog + S3 access
+
+Prefer Unity Catalog external locations for S3 access (serverless-friendly). If you do use secrets, treat them as a last resort.
+
+### 3. (Optional) Create Secret Scope
 
 ```bash
 databricks secrets create-scope --scope algblogs-prod
@@ -77,6 +80,6 @@ Use the Databricks CLI or UI to create clusters based on the configuration in `w
 
 ## Monitoring
 
-- View job runs in Databricks Workflows UI
-- Check cluster metrics in Cluster UI
-- Monitor costs in Databricks Account Console
+-   View job runs in Databricks Workflows UI
+-   Check cluster metrics in Cluster UI
+-   Monitor costs in Databricks Account Console

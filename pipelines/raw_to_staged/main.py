@@ -59,6 +59,7 @@ def _daterange(start_date: str, end_date: str):
 
 
 execution_mode = get_execution_mode()
+notebook_base_path = _get_widget("notebook_base_path")
 
 if execution_mode == "backfill":
     start_date = _get_widget("start_date")
@@ -83,13 +84,17 @@ print(f"Execution Mode: {execution_mode}")
 if dbutils is None:
     raise RuntimeError("This orchestrator expects to run in Databricks (dbutils required)")
 
+common_args = {"mode": execution_mode}
+if notebook_base_path:
+    common_args["notebook_base_path"] = notebook_base_path
+
 for execution_date in execution_dates:
     print(f"--- Raw to Staged: {execution_date} ---")
 
     dbutils.notebook.run(
         "./posts_clean",
         timeout_seconds=3600,
-        arguments={"execution_date": execution_date, "mode": execution_mode},
+        arguments={"execution_date": execution_date, **common_args},
     )
 
 # COMMAND ----------
@@ -102,7 +107,7 @@ for execution_date in execution_dates:
     dbutils.notebook.run(
         "./comments_clean",
         timeout_seconds=3600,
-        arguments={"execution_date": execution_date, "mode": execution_mode},
+        arguments={"execution_date": execution_date, **common_args},
     )
 
 # COMMAND ----------
@@ -115,7 +120,20 @@ for execution_date in execution_dates:
     dbutils.notebook.run(
         "./engagement_clean",
         timeout_seconds=3600,
-        arguments={"execution_date": execution_date, "mode": execution_mode},
+        arguments={"execution_date": execution_date, **common_args},
+    )
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Process Analytics Events
+
+# COMMAND ----------
+
+    dbutils.notebook.run(
+        "./analytics_events_clean",
+        timeout_seconds=3600,
+        arguments={"execution_date": execution_date, **common_args},
     )
 
 # COMMAND ----------
@@ -128,7 +146,7 @@ for execution_date in execution_dates:
     dbutils.notebook.run(
         "./manual_events_clean",
         timeout_seconds=3600,
-        arguments={"execution_date": execution_date, "mode": execution_mode},
+        arguments={"execution_date": execution_date, **common_args},
     )
 
 # COMMAND ----------

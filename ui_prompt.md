@@ -1,6 +1,7 @@
-alright lets do the next part , do the users ui with modern seo handleed and very modern clean advanced nextjs and its libaries , and the user logic , creating acounts and ui and feeds and everything els for this project , and includes all the recomendation logic , and eeverything we have done so far , and do the admin dahboard also
-
-this is the full project for u to understand
+alright lets do the next part , do the users ui with modern seo handleed and very modern clean advanced nextjs and its libaries , and the user logic , creating acounts and ui and feeds and everything els for this project , and includes all the recomendation logic , and everything we have done so far , and do the admin dahboard also
+for the dashboard insure that all the data stuff are working , add seed some data to the system like 100 user and 5 blogs each , and so on , ensure everything is working smoothly please using random data everytime the button in clicked fromthe dashborad , 
+the dashboard should show the reports and analysis and should be also control pannel as described later in teh project requirements 
+this is the full project describtion for u to understand
 AlgBlogs Intelligence Platform — Technical Documentation
 
 1. Purpose and Scope

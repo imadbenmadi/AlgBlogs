@@ -36,7 +36,7 @@ posts_enriched_schema = StructType(
 )
 
 posts_enriched_ddl = """
-CREATE TABLE IF NOT EXISTS algblogs_catalog.enriched.posts_enriched (
+CREATE TABLE IF NOT EXISTS `algblogs_catalog`.`enriched`.`posts_enriched` (
     post_id STRING NOT NULL,
     user_id STRING NOT NULL,
     created_at TIMESTAMP NOT NULL,

@@ -51,6 +51,7 @@ def _daterange(start_date: str, end_date: str):
 
 
 execution_mode = get_execution_mode()
+notebook_base_path = _get_widget("notebook_base_path")
 
 print("=== Curated Backfill Orchestrator ===")
 print(f"Mode: {execution_mode}")
@@ -79,35 +80,66 @@ for execution_date in dates:
     dbutils.notebook.run(
         "./trends",
         timeout_seconds=7200,
-        arguments={"execution_date": execution_date, "mode": execution_mode},
+        arguments={
+            "execution_date": execution_date,
+            "mode": execution_mode,
+            "notebook_base_path": notebook_base_path,
+        },
     )
 
     # Emotion aggregation
     dbutils.notebook.run(
         "./emotion",
         timeout_seconds=7200,
-        arguments={"execution_date": execution_date, "mode": execution_mode},
+        arguments={
+            "execution_date": execution_date,
+            "mode": execution_mode,
+            "notebook_base_path": notebook_base_path,
+        },
     )
 
     # Moderation flags
     dbutils.notebook.run(
         "./moderation",
         timeout_seconds=7200,
-        arguments={"execution_date": execution_date, "mode": execution_mode},
+        arguments={
+            "execution_date": execution_date,
+            "mode": execution_mode,
+            "notebook_base_path": notebook_base_path,
+        },
     )
 
     # Community health
     dbutils.notebook.run(
         "./community_health",
         timeout_seconds=7200,
-        arguments={"execution_date": execution_date, "mode": execution_mode},
+        arguments={
+            "execution_date": execution_date,
+            "mode": execution_mode,
+            "notebook_base_path": notebook_base_path,
+        },
     )
 
     # Feed
     dbutils.notebook.run(
         "./feed",
         timeout_seconds=7200,
-        arguments={"execution_date": execution_date, "mode": execution_mode},
+        arguments={
+            "execution_date": execution_date,
+            "mode": execution_mode,
+            "notebook_base_path": notebook_base_path,
+        },
+    )
+
+    # Analytics marts (facts)
+    dbutils.notebook.run(
+        "./analytics_marts",
+        timeout_seconds=7200,
+        arguments={
+            "execution_date": execution_date,
+            "mode": execution_mode,
+            "notebook_base_path": notebook_base_path,
+        },
     )
 
 print("=== Curated pipeline completed successfully ===")
