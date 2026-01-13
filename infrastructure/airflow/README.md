@@ -96,7 +96,7 @@ Typical use cases:
 
 ### 1. daily_batch_pipeline
 
-**Schedule**: Daily at 2 AM  
+**Schedule**: Every 10 minutes by default (`*/10 * * * *`, configurable)  
 **Description**: Main production pipeline for daily batch processing
 
 **Tasks**:
@@ -244,7 +244,7 @@ airflow scheduler
 
 ### Daily Pipeline (Auto)
 
-Runs automatically at 2 AM daily. Can also be manually triggered:
+Runs automatically on its configured schedule (default: every 10 minutes). Can also be manually triggered:
 
 ```bash
 airflow dags trigger algblogs_daily_batch_pipeline

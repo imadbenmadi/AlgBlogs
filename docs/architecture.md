@@ -7,19 +7,22 @@ The AlgBlogs Intelligence Platform is a cloud-native data engineering system tha
 ## Architecture Principles
 
 ### 1. Medallion Architecture (Bronze/Silver/Gold)
-- **RAW (Bronze)**: Immutable, append-only source data
-- **STAGED (Silver)**: Cleaned, standardized, validated data
-- **CURATED (Gold)**: Business-ready data products
+
+-   **RAW (Bronze)**: Immutable, append-only source data
+-   **STAGED (Silver)**: Cleaned, standardized, validated data
+-   **CURATED (Gold)**: Business-ready data products
 
 ### 2. Table Format
-- Apache Iceberg for ACID transactions and time travel
-- AWS Glue Catalog for metadata management
-- Partitioning for query performance
+
+-   Apache Iceberg for ACID transactions and time travel
+-   AWS Glue Catalog for metadata management
+-   Partitioning for query performance
 
 ### 3. Compute Strategy
-- Databricks for Spark batch processing
-- Airflow for orchestration
-- Auto-scaling clusters for cost optimization
+
+-   Databricks for Spark batch processing (serverless-friendly)
+-   Airflow for orchestration
+-   Compute is intentionally submitted without an explicit cluster spec for compatibility with serverless-only workspaces
 
 ## System Architecture
 
@@ -112,24 +115,26 @@ s3://algblogs-lakehouse-prod/
 
 ### 2. Processing Layer (Databricks)
 
-**Cluster Configuration:**
-- **Batch Processing**: i3.xlarge nodes, autoscaling 2-8 workers
-- **Streaming**: i3.xlarge nodes, fixed 3 workers
-- **Spot instances** with fallback for cost optimization
+**Compute Model:**
+
+-   Compatible with serverless-only Databricks workspaces (Jobs submit payload omits explicit compute)
+-   If your workspace uses job clusters, you can add compute configuration in Databricks Workflows/Jobs
 
 **Libraries:**
-- Apache Iceberg 1.4.2
-- Great Expectations 0.18.0
-- Transformers 4.35.0 (for ML)
-- PyTorch 2.1.0
+
+-   Apache Iceberg (Spark runtime)
+-   Transformers / PyTorch (ML enrichment)
+-   Great Expectations suites exist as reference artifacts (not the current runtime DQ engine)
 
 ### 3. Orchestration Layer (Airflow)
 
 **DAGs:**
-- `algblogs_daily_batch_pipeline`: Runs daily at 2 AM
-- `algblogs_backfill_pipeline`: Manual backfill up to 90 days
+
+-   `algblogs_daily_batch_pipeline`: Scheduled every 10 minutes by default (`*/10 * * * *`, configurable)
+-   `algblogs_backfill_pipeline`: Manual backfill up to 90 days
 
 **Task Dependencies:**
+
 ```
 raw_to_staged → enrichment → [curated_products] → curated_feed → dq_validation → metadata
 ```
@@ -137,154 +142,175 @@ raw_to_staged → enrichment → [curated_products] → curated_feed → dq_vali
 ### 4. API Layer (FastAPI)
 
 **Endpoints:**
-- `/feed`: User-facing personalized feed
-- `/trends`: Trending topics
-- `/admin/pipelines/runs`: Pipeline monitoring
-- `/admin/pipelines/run`: Trigger pipeline
-- `/admin/events`: Manual event management
-- `/admin/moderation/queue`: Moderation queue
+
+-   `/feed`: User-facing personalized feed
+-   `/trends`: Trending topics
+-   `/admin/pipelines/runs`: Pipeline monitoring
+-   `/admin/pipelines/run`: Trigger pipeline
+-   `/admin/events`: Manual event management
+-   `/admin/moderation/queue`: Moderation queue
 
 ### 5. Data Catalog (AWS Glue)
 
 **Databases:**
-- `algblogs_prod.raw`: Raw tables
-- `algblogs_prod.staged`: Staged tables
-- `algblogs_prod.curated`: Curated tables
-- `algblogs_prod.enriched`: Enriched tables
-- `algblogs_prod.metadata`: Metadata tables
+
+-   `algblogs_prod.raw`: Raw tables
+-   `algblogs_prod.staged`: Staged tables
+-   `algblogs_prod.curated`: Curated tables
+-   `algblogs_prod.enriched`: Enriched tables
+-   `algblogs_prod.metadata`: Metadata tables
 
 ## Data Flow
 
 ### Daily Batch Pipeline
 
-1. **Ingestion** (hourly)
-   - Application exports data to S3 raw layer
-   - Event streams land in S3 raw layer
-   - Admin creates manual events via API
+1. **Ingestion** (batch / on-demand)
 
-2. **Raw to Staged** (2:00 AM)
-   - Read raw data from S3
-   - Apply schema enforcement
-   - Deduplicate records
-   - Normalize timestamps and IDs
-   - Add wilaya names
-   - Write to staged Iceberg tables
+    - API can write append-only JSONL events to S3 raw (or local fallback in `local_seed/`)
+    - Admin creates manual events via API
+    - Streaming sources (e.g., Kafka) are optional and not required for the current batch pipeline
 
-3. **Enrichment** (2:30 AM)
-   - Load emotion classification model
-   - Apply to posts and comments
-   - Normalize topics from tags
-   - Write to enriched tables
+2. **Raw to Staged**
 
-4. **Curated Products** (3:00 AM, parallel)
-   - **Trends**: Calculate event-based and organic trends
-   - **Emotion**: Aggregate emotion distributions
-   - **Moderation**: Apply toxicity detection
-   - **Community Health**: Compute KPIs
+    - Read raw data from S3
+    - Apply schema enforcement
+    - Deduplicate records
+    - Normalize timestamps and IDs
+    - Add wilaya names
+    - Write to staged Iceberg tables
 
-5. **Feed Generation** (3:30 AM)
-   - Calculate multi-factor scores
-   - Rank by segment
-   - Write top 100 per segment
+3. **Enrichment**
 
-6. **Data Quality** (4:00 AM)
-   - Run Great Expectations checks
-   - Generate DQ reports
-   - Alert on failures
+    - Load emotion classification model
+    - Apply to posts and comments
+    - Normalize topics from tags
+    - Write to enriched tables
 
-7. **Metadata** (4:15 AM)
-   - Record pipeline run metrics
-   - Update lineage tracking
+4. **Curated Products** (parallel)
+
+    - **Trends**: Calculate event-based and organic trends
+    - **Emotion**: Aggregate emotion distributions
+    - **Moderation**: Apply toxicity detection
+    - **Community Health**: Compute KPIs
+
+5. **Feed Generation**
+
+    - Calculate multi-factor scores
+    - Rank by segment
+    - Write top 100 per segment
+
+6. **Data Quality**
+
+    - Run Spark-based validation checks
+    - Generate DQ report artifacts
+    - Fail the run on violations
+
+7. **Metadata**
+    - Record pipeline run metrics
+    - Update lineage tracking
 
 ## Technology Stack
 
 ### Infrastructure
-- **Cloud Provider**: AWS
-- **Storage**: S3
-- **Catalog**: AWS Glue
-- **Compute**: Databricks
-- **Orchestration**: Apache Airflow
-- **IaC**: Terraform
+
+-   **Cloud Provider**: AWS
+-   **Storage**: S3
+-   **Catalog**: AWS Glue
+-   **Compute**: Databricks
+-   **Orchestration**: Apache Airflow
+-   **IaC**: Terraform
 
 ### Data Engineering
-- **Processing**: Apache Spark (PySpark)
-- **Table Format**: Apache Iceberg
-- **Quality**: Great Expectations
-- **ML/AI**: Transformers, PyTorch
+
+-   **Processing**: Apache Spark (PySpark)
+-   **Table Format**: Apache Iceberg
+-   **Quality**: Spark-based validator (GE suites are reference artifacts)
+-   **ML/AI**: Transformers, PyTorch
 
 ### Application
-- **API**: FastAPI
-- **Dashboard**: React (planned)
-- **Authentication**: JWT (planned)
+
+-   **API**: FastAPI
+-   **Dashboard**: Next.js (Admin Dashboard + User Website)
+-   **Authentication**: JWT (implemented for admin/user flows)
 
 ## Scalability
 
 ### Data Volume
-- **Current**: ~10K posts/day, ~50K events/day
-- **Target**: 100K posts/day, 500K events/day
-- **Partitioning**: By date and wilaya_id
-- **Compaction**: Weekly optimization
+
+-   **Current**: ~10K posts/day, ~50K events/day
+-   **Target**: 100K posts/day, 500K events/day
+-   **Partitioning**: By date and wilaya_id
+-   **Compaction**: Weekly optimization
 
 ### Query Performance
-- **Feed API**: < 100ms (indexed by segment_id)
-- **Trends API**: < 200ms (pre-aggregated)
-- **Admin API**: < 500ms (metadata tables)
+
+-   **Feed API**: < 100ms (indexed by segment_id)
+-   **Trends API**: < 200ms (pre-aggregated)
+-   **Admin API**: < 500ms (metadata tables)
 
 ### Cost Optimization
-- Spot instances for batch processing
-- Lifecycle policies (IA after 90 days, Glacier after 365 days)
-- Query result caching
-- Partition pruning
+
+-   Prefer serverless / managed compute where available
+-   Lifecycle policies (IA after 90 days, Glacier after 365 days)
+-   Query result caching
+-   Partition pruning
 
 ## Security
 
 ### Data Protection
-- S3 encryption at rest (AES-256)
-- VPC endpoints for S3 access
-- IAM role-based access control
-- No public bucket access
+
+-   S3 encryption at rest (AES-256)
+-   VPC endpoints for S3 access
+-   IAM role-based access control
+-   No public bucket access
 
 ### API Security
-- JWT authentication (planned)
-- API key for admin operations
-- Rate limiting
-- CORS configuration
+
+-   JWT authentication (admin/user flows)
+-   Rate limiting
+-   CORS configuration
 
 ### Compliance
-- Data retention policies
-- User privacy controls
-- Audit logging
-- GDPR considerations
+
+-   Data retention policies
+-   User privacy controls
+-   Audit logging
+-   GDPR considerations
 
 ## Monitoring & Observability
 
 ### Metrics
-- Pipeline execution times
-- Data quality scores
-- API latency
-- Resource utilization
+
+-   Pipeline execution times
+-   Data quality scores
+-   API latency
+-   Resource utilization
 
 ### Alerts
-- Pipeline failures
-- DQ check failures
-- High toxicity content
-- API errors
+
+-   Pipeline failures
+-   DQ check failures
+-   High toxicity content
+-   API errors
 
 ### Dashboards
-- Databricks job monitoring
-- Airflow UI
-- CloudWatch metrics
-- Custom admin dashboard
+
+-   Databricks job monitoring
+-   Airflow UI
+-   CloudWatch metrics
+-   Custom admin dashboard
 
 ## Disaster Recovery
 
 ### Backup Strategy
-- S3 versioning enabled
-- Cross-region replication (optional)
-- Iceberg time travel (7 days)
-- Pipeline metadata retention
+
+-   S3 versioning enabled
+-   Cross-region replication (optional)
+-   Iceberg time travel (7 days)
+-   Pipeline metadata retention
 
 ### Recovery Procedures
+
 1. Identify failed partition
 2. Run backfill pipeline for date range
 3. Validate data quality
@@ -293,20 +319,23 @@ raw_to_staged → enrichment → [curated_products] → curated_feed → dq_vali
 ## Future Enhancements
 
 1. **Real-time Processing**
-   - Kafka streaming for real-time feeds
-   - Structured Streaming for low-latency
+
+    - Optional Kafka streaming for real-time feeds
+    - Structured Streaming for low-latency augmentation (batch remains source of truth)
 
 2. **Advanced ML**
-   - Topic modeling
-   - User clustering
-   - Recommendation engine
+
+    - Topic modeling
+    - User clustering
+    - Recommendation engine
 
 3. **Multi-region**
-   - Global deployment
-   - Regional data lakes
-   - CDN for API
+
+    - Global deployment
+    - Regional data lakes
+    - CDN for API
 
 4. **Data Mesh**
-   - Domain-oriented data products
-   - Self-service data platform
-   - Federated governance
+    - Domain-oriented data products
+    - Self-service data platform
+    - Federated governance

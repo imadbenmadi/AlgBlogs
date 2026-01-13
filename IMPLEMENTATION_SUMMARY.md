@@ -22,16 +22,16 @@ This repository contains a complete, production-ready implementation of the AlgB
 
 **Databricks Configuration:**
 
--   Workspace configuration with cluster definitions
--   Auto-scaling batch processing cluster (2-8 workers)
+-   Workspace configuration (serverless-friendly submit payloads)
+-   Compatible with serverless-only workspaces (no explicit cluster spec required)
 -   Spark configurations for Iceberg integration
--   Library management (Iceberg, Great Expectations, ML models)
+-   Library management (Iceberg, ML models; GE suites are kept as reference artifacts)
 -   Job orchestration configuration
 -   Cluster initialization script
 
 **Airflow Orchestration:**
 
--   Daily batch pipeline DAG (runs at 2 AM)
+-   Daily batch pipeline DAG (scheduled every 10 minutes by default; configurable)
 -   Backfill pipeline DAG (manual trigger, up to 90 days)
 -   Task dependencies and error handling
 -   Email notifications and retries
@@ -118,19 +118,21 @@ This repository contains a complete, production-ready implementation of the AlgB
 
 ### Phase 4: Data Quality Implementation (100%)
 
-**Great Expectations Framework:**
+**Spark-based Data Quality Validator:**
 
--   Expectation suites for staged tables (posts, comments, engagement)
--   Expectation suites for curated tables (trends)
--   Built-in validator in pipeline utilities
--   DQ report generation to S3
--   Failure handling and alerting
+-   Runtime validations are implemented as Spark DataFrame checks in pipeline utilities
+-   DQ report artifacts are generated (written to S3 when configured)
+-   Failure handling: raises on violations so the orchestrated run fails fast
 -   Common validations:
     -   Not null checks
     -   Uniqueness constraints
-    -   Value range validation (wilaya_id 1-58, trend_score 0-100)
-    -   Enum validation (event_types, languages)
-    -   Referential integrity
+    -   Value/range validation (e.g., `wilaya_id` 1-58)
+    -   Enum validation (event types, languages)
+
+**Great Expectations (reference):**
+
+-   Expectation suites exist under `data_quality/expectations/` as reference artifacts
+-   GE is not currently the runtime validation engine unless explicitly wired into the pipeline
 
 ### Phase 5: API Implementation (100%)
 
@@ -166,11 +168,10 @@ This repository contains a complete, production-ready implementation of the AlgB
     - Integration with Iceberg
     - Low cost
 
-4. **Great Expectations**:
+4. **Data Quality (Spark checks)**:
 
-    - Industry-standard DQ framework
-    - Rich expectation library
-    - Automated report generation
+    - Lightweight, runtime Spark validations that fail the run on violations
+    - Report artifact output for debugging/audit
 
 5. **FastAPI**:
     - High performance

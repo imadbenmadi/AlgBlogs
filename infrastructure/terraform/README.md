@@ -7,7 +7,7 @@ Short, clear, no fluff.
 
 -   **Create cloud resources automatically**
 -   **Make infrastructure reproducible**
--   **Avoid clicking in AWS console like a monkey**
+-   **Avoid error-prone manual console changes**
 
 Example things Terraform creates:
 

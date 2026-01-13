@@ -292,7 +292,7 @@ AlgBlogs/
 -   Apache Iceberg tables
 -   Unity Catalog integration
 -   Serverless Databricks compute
--   Great Expectations data quality
+-   Spark-based data quality validation (Great Expectations suites exist as reference artifacts)
 -   Airflow orchestration
 
 ## Testing End-to-End

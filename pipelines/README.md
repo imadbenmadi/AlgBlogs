@@ -42,8 +42,10 @@ These events are designed so that:
 
 DQ checks live under `data_quality/`:
 
--   `data_quality/expectations/` contains Great Expectations suites (JSON) for key datasets
+-   `data_quality/expectations/` contains **reference** Great Expectations suites (JSON) for key datasets
 -   DQ runs can emit artifacts to a `dq-reports/` prefix (S3 when configured)
+
+At runtime, the pipeline executes Spark DataFrame checks (see `pipelines/utils/data_quality.py`) and writes a lightweight report artifact; the GE suites are kept as documentation/reference unless you wire them into the runtime.
 
 The Admin Dashboard surfaces the newest artifacts via:
 
@@ -98,4 +100,4 @@ Exact commands vary by environment (Spark/Databricks/Airflow), but the general f
 2. Run `raw_to_staged`
 3. Run `enrichment`
 4. Run `curated`
-5. Run DQ suites and publish reports
+5. Run DQ validation and publish reports

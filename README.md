@@ -36,7 +36,7 @@ RAW (Bronze)          STAGED (Silver)        CURATED (Gold)
 -   **Orchestration**: Apache Airflow
 -   **API**: FastAPI with PySpark backend
 -   **ML/AI**: Transformers, PyTorch
--   **Data Quality**: Great Expectations
+-   **Data Quality**: Spark-based validator (Great Expectations suites are reference artifacts)
 -   **IaC**: Terraform
 
 ## Repository Structure
@@ -56,9 +56,9 @@ AlgBlogs/
 │   ├── raw/                # Raw layer schemas
 │   ├── staged/             # Staged layer schemas
 │   └── curated/            # Curated layer schemas
-├── data_quality/           # Great Expectations config
+├── data_quality/           # Reference DQ suites (Great Expectations JSON)
 │   ├── expectations/       # DQ expectation suites
-│   └── checkpoints/        # DQ checkpoints
+│   └── README.md
 ├── api/                    # REST API
 │   ├── main.py            # FastAPI application
 │   └── requirements.txt   # Python dependencies
@@ -189,7 +189,10 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 
 ## Data Pipeline Flow
 
-### Daily Batch Pipeline (Runs at 2 AM)
+### Daily Batch Pipeline (Runs every 10 minutes by default)
+
+The default schedule is configured in the Airflow DAG as `*/10 * * * *`.
+If you want a true daily run (e.g. 2 AM), change `schedule_interval` in the DAG.
 
 1. **Raw to Staged** (30 min)
 
@@ -317,7 +320,7 @@ source venv/bin/activate
 
 # Install dependencies
 pip install -r api/requirements.txt
-pip install pyspark great-expectations
+pip install pyspark
 
 # Run tests (when available)
 pytest tests/
@@ -381,7 +384,7 @@ See [docs/runbook.md](docs/runbook.md) for detailed troubleshooting.
 
 ### Phase 2 (Q2 2024)
 
--   [ ] Admin dashboard
+-   [x] Admin dashboard
 -   [ ] Real-time streaming
 -   [ ] Advanced ML models
 -   [ ] Mobile API

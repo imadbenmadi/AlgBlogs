@@ -53,9 +53,9 @@
 
 **Automatic Execution:**
 
--   Runs daily at 2:00 AM Algeria time
+-   Scheduled by Airflow (default in this repo: every 10 minutes, `*/10 * * * *`)
 -   Triggered by Airflow scheduler
--   Processes previous day's data
+-   Processes data for the current `execution_date` (configurable)
 
 **Manual Trigger:**
 

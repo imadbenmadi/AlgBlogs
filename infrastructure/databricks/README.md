@@ -23,7 +23,7 @@ This project is compatible with **serverless-only Databricks workspaces**.
 
 ### Python Packages
 
--   great-expectations 0.18.0
+-   great-expectations 0.18.0 (optional; suites exist as reference artifacts)
 -   pydantic 2.0.0
 -   transformers 4.35.0
 -   torch 2.1.0
@@ -33,7 +33,7 @@ This project is compatible with **serverless-only Databricks workspaces**.
 
 ### daily_batch_pipeline
 
-Scheduled daily at 2 AM (Africa/Algiers timezone)
+Scheduled by Airflow (default in this repo: every 10 minutes, configurable)
 
 **Task Flow**:
 
