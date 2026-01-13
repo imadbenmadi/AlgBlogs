@@ -110,6 +110,24 @@ class DataBackend:
     def get_pipeline_runs(self, *, limit: int = 20) -> List[Dict[str, Any]]:
         raise NotImplementedError
 
+    def get_emotion_analytics(
+        self,
+        *,
+        for_date: Optional[str] = None,
+        wilaya_id: Optional[int] = None,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        raise NotImplementedError
+
+    def get_community_health(
+        self,
+        *,
+        for_date: Optional[str] = None,
+        wilaya_id: Optional[int] = None,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        raise NotImplementedError
+
 
 @dataclass
 class DatabricksSqlConfig:
@@ -142,6 +160,101 @@ class DatabricksSqlBackend(DataBackend):
                 if cursor.description is None:
                     return []
                 return _row_dicts(cursor)
+
+    def _attach_ai_metadata(self, rows: List[Dict[str, Any]], *, for_date: Optional[str] = None) -> None:
+        """Best-effort enrichment for API responses.
+
+        Attaches:
+        - emotion_scores (from enriched.posts_enriched)
+        - moderation_decision (from curated.moderation_flags)
+
+        No-ops when tables are missing.
+        """
+        if not rows:
+            return
+
+        post_ids = [str(r.get("post_id") or "") for r in rows if str(r.get("post_id") or "")]
+        if not post_ids:
+            return
+
+        placeholders = ",".join(["?"] * len(post_ids))
+
+        enriched_posts = "algblogs_catalog.enriched.posts_enriched"
+        if self._table_exists(enriched_posts):
+            try:
+                emo_rows = self._query(
+                    f"""
+                    WITH latest AS (
+                      SELECT
+                        post_id,
+                        anger,
+                        joy,
+                        fear,
+                        sadness,
+                        neutral,
+                        ROW_NUMBER() OVER (PARTITION BY post_id ORDER BY date DESC) AS rn
+                      FROM {enriched_posts}
+                      WHERE post_id IN ({placeholders})
+                    )
+                    SELECT post_id, anger, joy, fear, sadness, neutral
+                    FROM latest
+                    WHERE rn = 1
+                    """,
+                    post_ids,
+                )
+                emo_by_post = {
+                    str(r.get("post_id")): {
+                        "anger": float(r.get("anger") or 0.0),
+                        "joy": float(r.get("joy") or 0.0),
+                        "fear": float(r.get("fear") or 0.0),
+                        "sadness": float(r.get("sadness") or 0.0),
+                        "neutral": float(r.get("neutral") or 1.0),
+                    }
+                    for r in emo_rows
+                    if r.get("post_id") is not None
+                }
+                for r in rows:
+                    pid = str(r.get("post_id") or "")
+                    if pid in emo_by_post:
+                        r["emotion_scores"] = emo_by_post[pid]
+            except Exception:
+                pass
+
+        moderation_flags = "algblogs_catalog.curated.moderation_flags"
+        if self._table_exists(moderation_flags):
+            try:
+                date_filter = ""
+                params: List[Any] = []
+                if for_date:
+                    date_filter = "AND date <= ?"
+                    params.append(for_date)
+                mod_rows = self._query(
+                    f"""
+                    WITH latest AS (
+                      SELECT
+                        content_id,
+                        decision,
+                        ROW_NUMBER() OVER (PARTITION BY content_id ORDER BY date DESC, created_at DESC) AS rn
+                      FROM {moderation_flags}
+                      WHERE content_type = 'post'
+                        AND content_id IN ({placeholders})
+                        {date_filter}
+                    )
+                    SELECT content_id, decision
+                    FROM latest
+                    WHERE rn = 1
+                    """,
+                    [*post_ids, *params],
+                )
+                decision_by_post = {
+                    str(r.get("content_id")): str(r.get("decision") or "") for r in mod_rows if r.get("content_id") is not None
+                }
+                for r in rows:
+                    pid = str(r.get("post_id") or "")
+                    if pid in decision_by_post:
+                        r["moderation_decision"] = decision_by_post[pid]
+            except Exception:
+                pass
 
     def _table_exists(self, full_name: str) -> bool:
         """Best-effort existence check for a fully-qualified table name."""
@@ -335,6 +448,33 @@ class DatabricksSqlBackend(DataBackend):
                 }
         return None
 
+    def get_post(self, *, post_id: str) -> Optional[Dict[str, Any]]:
+        staged_posts = "algblogs_catalog.staged.posts_clean"
+
+        staged_select_cols = ",\n                  ".join(STAGED_POST_API_COLUMNS)
+        rows = self._query(
+            f"""
+            SELECT
+              {staged_select_cols},
+              CAST(created_at AS STRING) AS created_at
+            FROM {staged_posts}
+            WHERE post_id = ?
+            LIMIT 1
+            """,
+            [post_id],
+        )
+
+        if not rows:
+            return self._get_post_from_s3_raw(post_id)
+
+        post = rows[0]
+        metrics_by_post = self._get_metrics([post_id])
+        post["metrics"] = metrics_by_post.get(post_id, {"views": 0, "upvotes": 0, "comments": 0})
+        post["reason_codes"] = ["staged_lookup"]
+
+        self._attach_ai_metadata([post], for_date=_today_utc_iso())
+        return post
+
     def _get_comments_from_s3_raw(self, post_id: str) -> List[Dict[str, Any]]:
         records = self._read_s3_jsonl_records("raw/comments/", max_objects=25, max_records=200000)
         out: List[Dict[str, Any]] = []
@@ -428,6 +568,7 @@ class DatabricksSqlBackend(DataBackend):
                 r["feed_score"] = 0.0
                 r["reason_codes"] = ["staged_fallback"]
                 r["metrics"] = metrics_by_post.get(r["post_id"], {"views": 0, "upvotes": 0, "comments": 0})
+            self._attach_ai_metadata(rows, for_date=feed_date)
             return rows, total
 
         where_parts = ["f.date = ?"]
@@ -464,6 +605,10 @@ class DatabricksSqlBackend(DataBackend):
         )
         total = _safe_int(total_row[0]["total"], 0) if total_row else 0
 
+        order_sql = "ORDER BY f.rank ASC"
+        if wilaya_id is None:
+            order_sql = "ORDER BY feed_score DESC"
+
         items = self._query(
             f"""
             SELECT
@@ -482,7 +627,7 @@ class DatabricksSqlBackend(DataBackend):
             JOIN algblogs_catalog.staged.posts_clean p
               ON f.post_id = p.post_id
             WHERE {where_sql}
-            ORDER BY f.rank ASC
+                        {order_sql}
             LIMIT ? OFFSET ?
             """,
             [*params, page_size, offset],
@@ -494,6 +639,7 @@ class DatabricksSqlBackend(DataBackend):
         for row in items:
             metrics = metrics_by_post.get(row["post_id"], {"views": 0, "upvotes": 0, "comments": 0})
             row["metrics"] = metrics
+        self._attach_ai_metadata(items, for_date=feed_date)
         return items, total
 
     def _get_metrics(self, post_ids: List[str]) -> Dict[str, Dict[str, int]]:
@@ -725,10 +871,133 @@ class DatabricksSqlBackend(DataBackend):
         except Exception:
             return []
 
+    def get_emotion_analytics(
+        self,
+        *,
+        for_date: Optional[str] = None,
+        wilaya_id: Optional[int] = None,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        d = for_date or _today_utc_iso()
+        table = "algblogs_catalog.curated.topic_emotion_daily"
+        if not self._table_exists(table):
+            return []
+
+        where_parts = ["date = ?"]
+        params: List[Any] = [d]
+        if wilaya_id is not None:
+            where_parts.append("wilaya_id = ?")
+            params.append(int(wilaya_id))
+        where_sql = " AND ".join(where_parts)
+
+        try:
+            return self._query(
+                f"""
+                SELECT
+                  date,
+                  topic_id,
+                  wilaya_id,
+                  wilaya_name,
+                  anger,
+                  joy,
+                  fear,
+                  sadness,
+                  neutral,
+                  emotion_volatility,
+                  narrative_shift_flag,
+                  sample_size
+                FROM {table}
+                WHERE {where_sql}
+                ORDER BY emotion_volatility DESC
+                LIMIT ?
+                """,
+                [*params, int(limit)],
+            )
+        except Exception:
+            return []
+
+    def get_community_health(
+        self,
+        *,
+        for_date: Optional[str] = None,
+        wilaya_id: Optional[int] = None,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        d = for_date or _today_utc_iso()
+        table = "algblogs_catalog.curated.community_health_daily"
+        if not self._table_exists(table):
+            return []
+
+        where_parts = ["date = ?"]
+        params: List[Any] = [d]
+        if wilaya_id is not None:
+            where_parts.append("wilaya_id = ?")
+            params.append(int(wilaya_id))
+        where_sql = " AND ".join(where_parts)
+
+        try:
+            return self._query(
+                f"""
+                SELECT
+                  date,
+                  wilaya_id,
+                  wilaya_name,
+                  toxicity_rate,
+                  polarization_score,
+                  emotion_variance,
+                  avg_engagement_per_post,
+                  active_users,
+                  total_posts,
+                  total_comments,
+                  flagged_content_count,
+                  alerts_json
+                FROM {table}
+                WHERE {where_sql}
+                ORDER BY toxicity_rate DESC
+                LIMIT ?
+                """,
+                [*params, int(limit)],
+            )
+        except Exception:
+            return []
+
 
 class LocalSeedBackend(DataBackend):
     def __init__(self, root: Path):
         self._root = root
+
+    def _estimate_emotion_scores(self, text: str) -> Dict[str, float]:
+        """Very small heuristic emotion signal for local/offline mode."""
+        t = (text or "").lower()
+        anger_words = ["angry", "hate", "furious", "rage", "insult", "stupid", "idiot"]
+        fear_words = ["fear", "scared", "terror", "bomb", "attack", "threat"]
+        sadness_words = ["sad", "depressed", "cry", "loss", "funeral"]
+        joy_words = ["happy", "joy", "love", "win", "success", "celebrate"]
+
+        def score(words: List[str]) -> float:
+            hits = sum(1 for w in words if w in t)
+            return min(1.0, hits / 3.0)
+
+        anger = score(anger_words)
+        fear = score(fear_words)
+        sadness = score(sadness_words)
+        joy = score(joy_words)
+        neutral = max(0.0, 1.0 - max(anger, fear, sadness, joy))
+        return {
+            "anger": float(anger),
+            "joy": float(joy),
+            "fear": float(fear),
+            "sadness": float(sadness),
+            "neutral": float(neutral),
+        }
+
+    def _estimate_moderation_decision(self, text: str) -> str:
+        t = (text or "").lower()
+        # Minimal sensitive keywords for local mode.
+        sensitive = ["nsfw", "sex", "porn", "nude", "violence", "gore"]
+        if any(w in t for w in sensitive):
+            return "flagged"
+        return "approved"
 
     def _iter_jsonl(self, folder: Path) -> Iterable[Dict[str, Any]]:
         if not folder.exists():
@@ -797,7 +1066,7 @@ class LocalSeedBackend(DataBackend):
         q: Optional[str] = None,
         for_date: Optional[str] = None,
     ) -> Tuple[List[Dict[str, Any]], int]:
-        # Best-effort: return raw posts sorted by created_at desc.
+        # Best-effort: return raw posts sorted by a simple score.
         posts = list(self._iter_jsonl(self._root / "raw" / "posts"))
         if wilaya_id is not None:
             posts = [p for p in posts if _safe_int(p.get("wilaya_id"), -1) == wilaya_id]
@@ -831,6 +1100,29 @@ class LocalSeedBackend(DataBackend):
         items: List[Dict[str, Any]] = []
         for p in page_posts:
             pid = str(p.get("post_id") or "")
+            body = str(p.get("body") or "")
+            emotions = self._estimate_emotion_scores(body)
+            decision = self._estimate_moderation_decision(body)
+
+            # Simple recommendation score: geo + emotion balance + safety.
+            score = 0.0
+            reasons = ["local_seed"]
+
+            if wilaya_id is not None and _safe_int(p.get("wilaya_id"), -1) == int(wilaya_id):
+                score += 0.35
+                reasons.append("geo:wilaya")
+
+            emotion_balance = 1.0 - ((emotions["anger"] + emotions["fear"] + emotions["sadness"]) / 3.0)
+            score += max(-0.5, min(0.5, emotion_balance - 0.5))
+            if emotion_balance >= 0.70:
+                reasons.append("emotion:balanced")
+            elif max(emotions["anger"], emotions["fear"], emotions["sadness"]) >= 0.75:
+                reasons.append("emotion:negative")
+
+            if decision == "flagged":
+                score -= 1.0
+                reasons.append("safety:flagged")
+
             items.append(
                 {
                     "post_id": p.get("post_id"),
@@ -841,9 +1133,11 @@ class LocalSeedBackend(DataBackend):
                     "wilaya_id": p.get("wilaya_id"),
                     "topic_id": p.get("topic_id"),
                     "language": p.get("language"),
-                    "feed_score": 0.0,
-                    "reason_codes": ["local_seed"],
+                    "feed_score": float(score),
+                    "reason_codes": reasons,
                     "metrics": metrics_by_post.get(pid, {"views": 0, "upvotes": 0, "comments": 0}),
+                    "emotion_scores": emotions,
+                    "moderation_decision": decision,
                 }
             )
         return items, total
@@ -878,10 +1172,142 @@ class LocalSeedBackend(DataBackend):
             for tid, c in ranked
         ]
 
+    def get_emotion_analytics(
+        self,
+        *,
+        for_date: Optional[str] = None,
+        wilaya_id: Optional[int] = None,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        # Local/offline: approximate by averaging heuristic emotion scores across raw posts.
+        posts = list(self._iter_jsonl(self._root / "raw" / "posts"))
+        if wilaya_id is not None:
+            posts = [p for p in posts if _safe_int(p.get("wilaya_id"), -1) == int(wilaya_id)]
+
+        buckets: Dict[tuple[str, int], Dict[str, Any]] = {}
+        for p in posts:
+            tid = str(p.get("topic_id") or "unknown")
+            wid = _safe_int(p.get("wilaya_id"), 0)
+            key = (tid, wid)
+            b = buckets.get(key)
+            if b is None:
+                b = {
+                    "date": for_date or _today_utc_iso(),
+                    "topic_id": tid,
+                    "wilaya_id": wid if wid != 0 else None,
+                    "wilaya_name": None,
+                    "anger": 0.0,
+                    "joy": 0.0,
+                    "fear": 0.0,
+                    "sadness": 0.0,
+                    "neutral": 0.0,
+                    "emotion_volatility": 0.0,
+                    "narrative_shift_flag": False,
+                    "sample_size": 0,
+                }
+                buckets[key] = b
+
+            scores = self._estimate_emotion_scores(str(p.get("body") or ""))
+            b["anger"] += float(scores["anger"])
+            b["joy"] += float(scores["joy"])
+            b["fear"] += float(scores["fear"])
+            b["sadness"] += float(scores["sadness"])
+            b["neutral"] += float(scores["neutral"])
+            b["sample_size"] += 1
+
+        out: List[Dict[str, Any]] = []
+        for b in buckets.values():
+            n = int(b.get("sample_size") or 0)
+            if n <= 0:
+                continue
+            for k in ["anger", "joy", "fear", "sadness", "neutral"]:
+                b[k] = float(b[k]) / float(n)
+            out.append(b)
+
+        out.sort(key=lambda r: float(r.get("anger") or 0.0) + float(r.get("fear") or 0.0) + float(r.get("sadness") or 0.0), reverse=True)
+        return out[: int(limit)]
+
+    def get_community_health(
+        self,
+        *,
+        for_date: Optional[str] = None,
+        wilaya_id: Optional[int] = None,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        # Local/offline: basic counters + flagged ratio.
+        d = for_date or _today_utc_iso()
+        posts = list(self._iter_jsonl(self._root / "raw" / "posts"))
+        comments = list(self._iter_jsonl(self._root / "raw" / "comments"))
+
+        def wid(v: Any) -> int:
+            return _safe_int(v, 0)
+
+        if wilaya_id is not None:
+            posts = [p for p in posts if wid(p.get("wilaya_id")) == int(wilaya_id)]
+            comments = [c for c in comments if wid(c.get("wilaya_id")) == int(wilaya_id)]
+
+        by_w: Dict[int, Dict[str, Any]] = {}
+
+        for p in posts:
+            w = wid(p.get("wilaya_id"))
+            b = by_w.get(w)
+            if b is None:
+                b = {
+                    "date": d,
+                    "wilaya_id": w if w != 0 else None,
+                    "wilaya_name": None,
+                    "toxicity_rate": 0.0,
+                    "polarization_score": 0.0,
+                    "emotion_variance": 0.0,
+                    "avg_engagement_per_post": 0.0,
+                    "active_users": 0,
+                    "total_posts": 0,
+                    "total_comments": 0,
+                    "flagged_content_count": 0,
+                    "alerts_json": "{}",
+                }
+                by_w[w] = b
+            b["total_posts"] += 1
+            body = str(p.get("body") or "")
+            if self._estimate_moderation_decision(body) != "approved":
+                b["flagged_content_count"] += 1
+
+        for c in comments:
+            w = wid(c.get("wilaya_id"))
+            b = by_w.get(w)
+            if b is None:
+                b = {
+                    "date": d,
+                    "wilaya_id": w if w != 0 else None,
+                    "wilaya_name": None,
+                    "toxicity_rate": 0.0,
+                    "polarization_score": 0.0,
+                    "emotion_variance": 0.0,
+                    "avg_engagement_per_post": 0.0,
+                    "active_users": 0,
+                    "total_posts": 0,
+                    "total_comments": 0,
+                    "flagged_content_count": 0,
+                    "alerts_json": "{}",
+                }
+                by_w[w] = b
+            b["total_comments"] += 1
+
+        out: List[Dict[str, Any]] = []
+        for b in by_w.values():
+            denom = float(int(b.get("total_posts") or 0) + int(b.get("total_comments") or 0))
+            if denom > 0:
+                b["toxicity_rate"] = float(int(b.get("flagged_content_count") or 0)) / denom
+            out.append(b)
+
+        out.sort(key=lambda r: float(r.get("toxicity_rate") or 0.0), reverse=True)
+        return out[: int(limit)]
+
     def get_post(self, *, post_id: str) -> Optional[Dict[str, Any]]:
         for p in self._iter_jsonl(self._root / "raw" / "posts"):
             if str(p.get("post_id")) == post_id:
                 metrics = self._metrics_from_raw([post_id]).get(post_id, {"views": 0, "upvotes": 0, "comments": 0})
+                body = str(p.get("body") or "")
                 return {
                     "post_id": p.get("post_id"),
                     "user_id": p.get("user_id"),
@@ -892,6 +1318,8 @@ class LocalSeedBackend(DataBackend):
                     "topic_id": p.get("topic_id"),
                     "language": p.get("language"),
                     "metrics": metrics,
+                    "emotion_scores": self._estimate_emotion_scores(body),
+                    "moderation_decision": self._estimate_moderation_decision(body),
                 }
         return None
 

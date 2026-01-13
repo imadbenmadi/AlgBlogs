@@ -19,6 +19,8 @@ class UserRegister(BaseModel):
     username: str
     password: str
     wilaya_id: int = Field(ge=1, le=58)
+    birth_year: Optional[int] = Field(default=None, ge=1900, le=2100)
+    show_sensitive_content: bool = False
 
 
 class UserLogin(BaseModel):
@@ -32,6 +34,8 @@ class UpdateMeRequest(BaseModel):
     phone: Optional[str] = None
     username: Optional[str] = Field(default=None, min_length=1, max_length=50)
     wilaya_id: Optional[int] = Field(default=None, ge=1, le=58)
+    birth_year: Optional[int] = Field(default=None, ge=1900, le=2100)
+    show_sensitive_content: Optional[bool] = None
 
 
 class ChangePasswordRequest(BaseModel):
@@ -46,6 +50,8 @@ class User(BaseModel):
     username: str
     wilaya_id: int
     created_at: datetime
+    birth_year: Optional[int] = None
+    show_sensitive_content: bool = False
 
 
 class AuthResponse(BaseModel):
@@ -91,20 +97,32 @@ class PostModel(BaseModel):
     metrics: Optional[PostMetrics] = None
     trend_score: Optional[float] = None
     emotion_scores: Optional[Dict[str, float]] = None
+    moderation_decision: Optional[str] = None
+    is_sensitive: Optional[bool] = None
+    should_blur: Optional[bool] = None
+    sensitive_label: Optional[str] = None
+    is_locked: Optional[bool] = None
+    is_saved: Optional[bool] = None
 
 
 class FeedPostModel(PostModel):
     feed_score: float
     reason_codes: List[str]
+    ranking_reason: Optional[str] = None
+    score_components: Optional[Dict[str, float]] = None
+    ranker_variant: Optional[str] = None
+    is_exploration: Optional[bool] = None
 
 
 class CommentModel(BaseModel):
     comment_id: str
     post_id: str
     user_id: str
+    parent_comment_id: Optional[str] = None
     body: str
     created_at: str
     author: Optional[PostAuthor] = None
+    upvotes: int = 0
 
 
 class PaginatedFeedResponse(BaseModel):
@@ -124,6 +142,7 @@ class CreatePostRequest(BaseModel):
 
 class CreateCommentRequest(BaseModel):
     body: str = Field(min_length=1, max_length=2000)
+    parent_comment_id: Optional[str] = None
 
 
 class ReportRequest(BaseModel):
@@ -144,6 +163,20 @@ class ManualEventCreate(BaseModel):
 class ManualEvent(ManualEventCreate):
     event_id: str
     created_at: datetime
+
+
+class FeaturedPostRequest(BaseModel):
+    post_id: str = Field(min_length=1, max_length=200)
+
+
+class FeaturedPostItem(BaseModel):
+    post_id: str
+    featured_at: str
+    featured_by: Optional[str] = None
+    title: Optional[str] = None
+    topic_id: Optional[str] = None
+    wilaya_id: Optional[int] = None
+    created_at: Optional[str] = None
 
 
 class AdminLoginRequest(BaseModel):
@@ -174,6 +207,63 @@ class AdminUserSummary(BaseModel):
     username: str
     wilaya_id: int
     created_at: datetime
+    is_banned: Optional[bool] = None
+    banned_until: Optional[datetime] = None
+    ban_reason: Optional[str] = None
+
+
+class BanUserRequest(BaseModel):
+    reason: Optional[str] = Field(default=None, min_length=0, max_length=200)
+    banned_until: Optional[datetime] = None
+
+
+class AutomodRule(BaseModel):
+    id: str
+    pattern: str
+    applies_to: str = Field(default="posts", description="posts|comments")
+    action: str = Field(default="flag", description="flag|block")
+    enabled: bool = True
+    created_at: datetime
+    created_by: Optional[str] = None
+
+
+class AutomodRuleCreate(BaseModel):
+    pattern: str = Field(min_length=1, max_length=200)
+    applies_to: str = Field(default="posts", min_length=4, max_length=20)
+    action: str = Field(default="flag", min_length=4, max_length=20)
+    enabled: bool = True
+
+
+class DQRunItem(BaseModel):
+    key: str
+    run_time: Optional[str] = None
+    dataset: Optional[str] = None
+    passed: Optional[bool] = None
+    report_uri: Optional[str] = None
+
+
+class AnalyticsEventIn(BaseModel):
+    event_name: str = Field(min_length=1, max_length=80)
+    surface: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    post_id: Optional[str] = Field(default=None, max_length=200)
+    comment_id: Optional[str] = Field(default=None, max_length=200)
+    topic_id: Optional[str] = Field(default=None, max_length=100)
+    position: Optional[int] = Field(default=None, ge=0, le=10000)
+    ranking_reason: Optional[str] = Field(default=None, max_length=200)
+    experiment: Optional[Dict[str, str]] = None
+    properties: Optional[Dict[str, Any]] = None
+
+
+class AnalyticsEventOut(BaseModel):
+    id: str
+    created_at: datetime
+
+
+class AnalyticsOverview(BaseModel):
+    window_hours: int
+    total_events: int
+    active_users: int
+    events_by_name: Dict[str, int]
 
 
 class AdminUserUpdate(BaseModel):

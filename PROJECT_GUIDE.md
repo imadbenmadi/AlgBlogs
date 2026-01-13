@@ -72,6 +72,9 @@ docker-compose up -d
 
 # Access Airflow UI at http://localhost:8080
 # Username: admin / Password: admin
+
+> Note: The primary DAG `algblogs_daily_batch_pipeline` is configured to run every 10 minutes.
+> You can also trigger it any time from the Admin Dashboard → Pipeline Control.
 ```
 
 ## Seeding Test Data
@@ -111,6 +114,61 @@ docker-compose up -d
     - Check S3 for staged/curated outputs
     - View analytics in Admin Dashboard
     - Browse posts on User Website feed
+
+## Reset / Bootstrap / Demo Scripts (Windows)
+
+These scripts are intentionally explicit and safe-by-default.
+
+### 1) Create / update admin credentials
+
+Writes `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `JWT_SECRET` into your root `.env`.
+
+```powershell
+pwsh -File .\scripts\bootstrap_admin.ps1 -Email "admin@algblogs.local" -Force
+```
+
+Restart the API after changing `.env` (the launcher reloads env on start).
+
+### 2) Seed demo data (e.g. 100 users × 20 posts)
+
+Calls the API endpoints:
+
+-   `POST /admin/auth/login`
+-   `POST /admin/seed`
+
+```powershell
+pwsh -File .\scripts\seed_demo_data.ps1 -Users 100 -PostsPerUser 20 -CommentsPerPost 3 -EngagementMultiplier 1.5 -ShowAnalyticsSample
+```
+
+If AWS credentials are configured for the API, the seed writes to S3 (`s3://.../raw/...`). Otherwise it writes into `local_seed/raw/`.
+
+### 3) Delete all data (local + optional S3 + optional Databricks)
+
+This is destructive and requires an explicit confirmation string.
+
+Local-only reset:
+
+```powershell
+pwsh -File .\scripts\reset_all.ps1 -ConfirmText DELETE-ALL
+```
+
+Include S3 prefixes cleanup:
+
+```powershell
+pwsh -File .\scripts\reset_all.ps1 -ConfirmText DELETE-ALL -IncludeS3 -S3Bucket algblogs-lakehouse-prod
+```
+
+Include Databricks table drops (requires Databricks CLI + `DATABRICKS_WAREHOUSE_ID`):
+
+```powershell
+pwsh -File .\scripts\reset_all.ps1 -ConfirmText DELETE-ALL -IncludeDatabricks -DatabricksWarehouseId $env:DATABRICKS_WAREHOUSE_ID
+```
+
+Dry-run (prints what would be deleted):
+
+```powershell
+pwsh -File .\scripts\reset_all.ps1 -ConfirmText DELETE-ALL -DryRun -IncludeS3 -IncludeDatabricks
+```
 
 ## Architecture
 

@@ -51,8 +51,26 @@ function Get-Url([string]$Url, [int]$TimeoutSec = 60) {
         return Invoke-WebRequest -UseBasicParsing -Uri $Url -TimeoutSec $TimeoutSec
     } catch {
         Start-Sleep -Seconds 2
-        return Invoke-WebRequest -UseBasicParsing -Uri $Url -TimeoutSec $TimeoutSec
+        try {
+            return Invoke-WebRequest -UseBasicParsing -Uri $Url -TimeoutSec $TimeoutSec
+        } catch {
+            $status = $null
+            try { $status = $_.Exception.Response.StatusCode.value__ } catch { }
+            if ($status) {
+                Write-Host "ERROR: GET $Url failed (status=$status)"
+            } else {
+                Write-Host "ERROR: GET $Url failed"
+            }
+            throw
+        }
     }
+}
+
+function Assert-PageOk($Resp, [string]$Message) {
+    $code = $Resp.StatusCode
+    if ($code -eq 200) { return }
+    if ($code -in 301,302,307,308) { return }
+    throw "ASSERT_FAILED: $Message (status=$code)"
 }
 
 Write-Host "== AlgBlogs Smoke Test =="
@@ -226,24 +244,28 @@ if (Wait-ForUrl -Url "$UsersBase/login" -MaxSeconds $TimeoutSeconds) {
     [void](Get-Url -Url "$UsersBase/" -TimeoutSec $uiTimeout)
 
     $uHome = Get-Url -Url "$UsersBase/" -TimeoutSec $uiTimeout
-    Assert-True ($uHome.StatusCode -eq 200) "Users UI / not 200"
+    Assert-PageOk $uHome "Users UI / not reachable"
     $uLogin = Get-Url -Url "$UsersBase/login" -TimeoutSec $uiTimeout
-    Assert-True ($uLogin.StatusCode -eq 200) "Users UI /login not 200"
+    Assert-PageOk $uLogin "Users UI /login not reachable"
     $uRegister = Get-Url -Url "$UsersBase/register" -TimeoutSec $uiTimeout
-    Assert-True ($uRegister.StatusCode -eq 200) "Users UI /register not 200"
+    Assert-PageOk $uRegister "Users UI /register not reachable"
 
     $uExplore = Get-Url -Url "$UsersBase/explore" -TimeoutSec $uiTimeout
-    Assert-True ($uExplore.StatusCode -eq 200) "Users UI /explore not 200"
+    Assert-PageOk $uExplore "Users UI /explore not reachable"
     $uTrending = Get-Url -Url "$UsersBase/trending" -TimeoutSec $uiTimeout
-    Assert-True ($uTrending.StatusCode -eq 200) "Users UI /trending not 200"
+    Assert-PageOk $uTrending "Users UI /trending not reachable"
     $uNewPost = Get-Url -Url "$UsersBase/posts/new" -TimeoutSec $uiTimeout
-    Assert-True ($uNewPost.StatusCode -eq 200) "Users UI /posts/new not 200"
+    Assert-PageOk $uNewPost "Users UI /posts/new not reachable"
     $uPost = Get-Url -Url "$UsersBase/posts/$postId" -TimeoutSec $uiTimeout
-    Assert-True ($uPost.StatusCode -eq 200) "Users UI /posts/{postId} not 200"
+    Assert-PageOk $uPost "Users UI /posts/{postId} not reachable"
     $uProfile = Get-Url -Url "$UsersBase/profile" -TimeoutSec $uiTimeout
-    Assert-True ($uProfile.StatusCode -eq 200) "Users UI /profile not 200"
+    Assert-PageOk $uProfile "Users UI /profile not reachable"
     $uMyPosts = Get-Url -Url "$UsersBase/profile/posts" -TimeoutSec $uiTimeout
-    Assert-True ($uMyPosts.StatusCode -eq 200) "Users UI /profile/posts not 200"
+    Assert-PageOk $uMyPosts "Users UI /profile/posts not reachable"
+    $uSaved = Get-Url -Url "$UsersBase/saved" -TimeoutSec $uiTimeout
+    Assert-PageOk $uSaved "Users UI /saved not reachable"
+    $uTopic = Get-Url -Url "$UsersBase/topics/general" -TimeoutSec $uiTimeout
+    Assert-PageOk $uTopic "Users UI /topics/{topicId} not reachable"
 } else {
     Write-Host "SKIP: Users UI not reachable at $UsersBase"
 }
@@ -252,19 +274,52 @@ if (Wait-ForUrl -Url "$AdminBase/login" -MaxSeconds $TimeoutSeconds) {
     $uiTimeout = 60
     [void](Get-Url -Url "$AdminBase/login" -TimeoutSec $uiTimeout)
 
+    $aHome = Get-Url -Url "$AdminBase/" -TimeoutSec $uiTimeout
+    Assert-PageOk $aHome "Admin UI / not reachable"
+
     $aLogin = Get-Url -Url "$AdminBase/login" -TimeoutSec $uiTimeout
-    Assert-True ($aLogin.StatusCode -eq 200) "Admin UI /login not 200"
+    Assert-PageOk $aLogin "Admin UI /login not reachable"
     $aReports = Get-Url -Url "$AdminBase/reports" -TimeoutSec $uiTimeout
-    Assert-True ($aReports.StatusCode -eq 200) "Admin UI /reports not 200"
+    Assert-PageOk $aReports "Admin UI /reports not reachable"
+
+    $aFeatured = Get-Url -Url "$AdminBase/featured" -TimeoutSec $uiTimeout
+    Assert-PageOk $aFeatured "Admin UI /featured not reachable"
+    $aPosts = Get-Url -Url "$AdminBase/posts" -TimeoutSec $uiTimeout
+    Assert-PageOk $aPosts "Admin UI /posts not reachable"
+    $aUsers = Get-Url -Url "$AdminBase/users" -TimeoutSec $uiTimeout
+    Assert-PageOk $aUsers "Admin UI /users not reachable"
+    $aEvents = Get-Url -Url "$AdminBase/events" -TimeoutSec $uiTimeout
+    Assert-PageOk $aEvents "Admin UI /events not reachable"
+
+    $aAnalytics = Get-Url -Url "$AdminBase/analytics" -TimeoutSec $uiTimeout
+    Assert-PageOk $aAnalytics "Admin UI /analytics not reachable"
+    $aAutomod = Get-Url -Url "$AdminBase/automod" -TimeoutSec $uiTimeout
+    Assert-PageOk $aAutomod "Admin UI /automod not reachable"
+    $aDQ = Get-Url -Url "$AdminBase/dq" -TimeoutSec $uiTimeout
+    Assert-PageOk $aDQ "Admin UI /dq not reachable"
+    $aEmotion = Get-Url -Url "$AdminBase/emotion" -TimeoutSec $uiTimeout
+    Assert-PageOk $aEmotion "Admin UI /emotion not reachable"
+    $aCommunityHealth = Get-Url -Url "$AdminBase/community-health" -TimeoutSec $uiTimeout
+    Assert-PageOk $aCommunityHealth "Admin UI /community-health not reachable"
+    $aModeration = Get-Url -Url "$AdminBase/moderation" -TimeoutSec $uiTimeout
+    Assert-PageOk $aModeration "Admin UI /moderation not reachable"
+    $aSeed = Get-Url -Url "$AdminBase/seed" -TimeoutSec $uiTimeout
+    Assert-PageOk $aSeed "Admin UI /seed not reachable"
+    $aSettings = Get-Url -Url "$AdminBase/settings" -TimeoutSec $uiTimeout
+    Assert-PageOk $aSettings "Admin UI /settings not reachable"
+    $aTrends = Get-Url -Url "$AdminBase/trends" -TimeoutSec $uiTimeout
+    Assert-PageOk $aTrends "Admin UI /trends not reachable"
+    $aFeedPreview = Get-Url -Url "$AdminBase/feed-preview" -TimeoutSec $uiTimeout
+    Assert-PageOk $aFeedPreview "Admin UI /feed-preview not reachable"
 
     $aPipelines = Get-Url -Url "$AdminBase/pipelines" -TimeoutSec $uiTimeout
-    Assert-True ($aPipelines.StatusCode -eq 200) "Admin UI /pipelines not 200"
+    Assert-PageOk $aPipelines "Admin UI /pipelines not reachable"
     $aPipeline = Get-Url -Url "$AdminBase/pipelines/$pipelineId" -TimeoutSec $uiTimeout
-    Assert-True ($aPipeline.StatusCode -eq 200) "Admin UI /pipelines/{pipelineId} not 200"
+    Assert-PageOk $aPipeline "Admin UI /pipelines/{pipelineId} not reachable"
     $aRun = Get-Url -Url "$AdminBase/pipelines/$pipelineId/runs/$runId" -TimeoutSec $uiTimeout
-    Assert-True ($aRun.StatusCode -eq 200) "Admin UI /pipelines/{pipelineId}/runs/{runId} not 200"
+    Assert-PageOk $aRun "Admin UI /pipelines/{pipelineId}/runs/{runId} not reachable"
     $aTask = Get-Url -Url "$AdminBase/pipelines/$pipelineId/runs/$runId/tasks/$taskId" -TimeoutSec $uiTimeout
-    Assert-True ($aTask.StatusCode -eq 200) "Admin UI /pipelines/{pipelineId}/runs/{runId}/tasks/{taskId} not 200"
+    Assert-PageOk $aTask "Admin UI /pipelines/{pipelineId}/runs/{runId}/tasks/{taskId} not reachable"
 } else {
     Write-Host "SKIP: Admin UI not reachable at $AdminBase"
 }

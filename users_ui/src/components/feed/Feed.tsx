@@ -1,17 +1,40 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { feedApi, engagementApi } from "@/lib/api";
 import { PostCard } from "./PostCard";
 import { LoadingSpinner } from "../ui/LoadingSpinner";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+    clearFeedFilters,
+    loadFeedFilters,
+    saveFeedFilters,
+} from "@/lib/feed-filters";
+import { trackEvent } from "@/lib/analytics";
 
 export function Feed() {
     const [page, setPage] = useState(1);
+    const [filters, setFilters] = useState(() => loadFeedFilters());
+
+    useEffect(() => {
+        saveFeedFilters(filters);
+    }, [filters]);
 
     const { data, isLoading, error } = useQuery({
-        queryKey: ["feed", page],
-        queryFn: () => feedApi.getFeed({ page, page_size: 10 }),
+        queryKey: ["feed", page, filters],
+        queryFn: () =>
+            feedApi.getFeed({
+                page,
+                page_size: 10,
+                q: filters.q,
+                wilaya_id: filters.wilaya_id,
+                topic_id: filters.topic_id,
+                sort: filters.sort,
+                time_window: filters.time_window,
+            }),
+        staleTime: 10_000,
+        refetchOnWindowFocus: false,
+        placeholderData: keepPreviousData,
     });
 
     const handlePostView = async (postId: string) => {
@@ -64,13 +87,90 @@ export function Feed() {
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
                     Your Feed
                 </h2>
+                <div className="flex items-center gap-3">
+                    <select
+                        value={filters.sort || "hot"}
+                        onChange={(e) => {
+                            const next = (e.target.value as any) || "hot";
+                            const prev = filters.sort || "hot";
+                            setFilters((f) => ({
+                                ...f,
+                                sort: next,
+                            }));
+                            setPage(1);
+
+                            trackEvent({
+                                event_name: "feed_sort_changed",
+                                surface: "feed",
+                                properties: { prev, next },
+                            });
+                        }}
+                        className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                        title="Sort"
+                    >
+                        <option value="hot">Hot</option>
+                        <option value="new">New</option>
+                        <option value="top">Top</option>
+                    </select>
+
+                    <select
+                        value={filters.time_window || "week"}
+                        onChange={(e) => {
+                            const next = (e.target.value as any) || "week";
+                            const prev = filters.time_window || "week";
+                            setFilters((f) => ({
+                                ...f,
+                                time_window: next,
+                            }));
+                            setPage(1);
+
+                            trackEvent({
+                                event_name: "feed_time_window_changed",
+                                surface: "feed",
+                                properties: { prev, next },
+                            });
+                        }}
+                        className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                        title="Time window"
+                    >
+                        <option value="hour">1h</option>
+                        <option value="day">24h</option>
+                        <option value="week">7d</option>
+                        <option value="month">30d</option>
+                        <option value="year">1y</option>
+                        <option value="all">All</option>
+                    </select>
+
+                    {(filters.q || filters.wilaya_id || filters.topic_id) && (
+                        <button
+                            onClick={() => {
+                                clearFeedFilters();
+                                setFilters({
+                                    sort: filters.sort,
+                                    time_window: filters.time_window,
+                                });
+                                setPage(1);
+                            }}
+                            className="text-sm text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+                            title="Clear search/filters"
+                        >
+                            Clear filters
+                        </button>
+                    )}
+                </div>
             </div>
 
-            {data.items.map((post) => (
+            {data.items.map((post, idx) => (
                 <PostCard
                     key={post.post_id}
                     post={post}
+                    position={(page - 1) * 10 + idx}
                     onView={handlePostView}
+                    surface="feed"
+                    trackingContext={{
+                        sort: filters.sort || "hot",
+                        time_window: filters.time_window || "week",
+                    }}
                 />
             ))}
 

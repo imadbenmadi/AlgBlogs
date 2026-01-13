@@ -105,10 +105,20 @@ df_with_trends = df_posts.alias("p").join(
 )
 
 # Join with moderation flags
-df_with_moderation = df_with_trends.alias("p").join(
-    df_moderation.filter(col("decision") != "approved").alias("m"),
-    (col("p.post_id") == col("m.content_id")) & (col("m.content_type") == "post"),
-    "left_anti"  # Exclude flagged content
+df_mod_posts = df_moderation.filter(col("content_type") == "post").select(
+    col("content_id").alias("post_id"),
+    col("decision").alias("moderation_decision"),
+)
+
+df_with_moderation = df_with_trends.join(
+    df_mod_posts,
+    on="post_id",
+    how="left",
+)
+
+# Exclude blocked content, keep flagged (will be gated/blurred in UI/API)
+df_with_moderation = df_with_moderation.filter(
+    (col("moderation_decision").isNull()) | (col("moderation_decision") != lit("blocked"))
 )
 
 # Calculate component scores
@@ -128,7 +138,7 @@ df_scored = df_with_moderation.withColumn(
     expr(f"1.0 / (1.0 + (unix_timestamp('{execution_date} 23:59:59') - unix_timestamp(created_at)) / 86400.0)")
 ).withColumn(
     "safety_score",
-    lit(1.0)  # All posts passed moderation
+    when(col("moderation_decision") == lit("flagged"), lit(0.2)).otherwise(lit(1.0))
 )
 
 # Calculate base score
@@ -149,7 +159,8 @@ df_scored = df_scored.withColumn(
     array(
         when(col("trend_score_norm") > 0.5, lit("trending")).otherwise(lit(None)),
         when(col("freshness_score") > 0.8, lit("fresh")).otherwise(lit(None)),
-        when(col("emotion_balance") > 0.7, lit("balanced")).otherwise(lit(None))
+        when(col("emotion_balance") > 0.7, lit("balanced")).otherwise(lit(None)),
+        when(col("moderation_decision") == lit("flagged"), lit("sensitive")).otherwise(lit(None))
     )
 )
 

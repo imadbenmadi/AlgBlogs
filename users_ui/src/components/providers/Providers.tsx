@@ -1,7 +1,8 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { initExperiments } from "@/lib/analytics";
 
 export function Providers({ children }: { children: React.ReactNode }) {
     const [queryClient] = useState(
@@ -15,6 +16,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
                 },
             })
     );
+
+    useEffect(() => {
+        // Best-effort; keeps experiment attribution stable across the session.
+        initExperiments("app");
+    }, []);
 
     return (
         <QueryClientProvider client={queryClient}>

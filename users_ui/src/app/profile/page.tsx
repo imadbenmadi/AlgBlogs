@@ -43,6 +43,9 @@ export default function ProfilePage() {
     const [email, setEmail] = useState("");
     const [phone, setPhone] = useState("");
     const [wilayaId, setWilayaId] = useState<number>(1);
+    const [birthYear, setBirthYear] = useState<string>("");
+    const [showSensitiveContent, setShowSensitiveContent] =
+        useState<boolean>(false);
 
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
@@ -70,21 +73,51 @@ export default function ProfilePage() {
         setEmail(me.email || "");
         setPhone(me.phone || "");
         setWilayaId(me.wilaya_id || 1);
+        setBirthYear(
+            typeof me.birth_year === "number" && Number.isFinite(me.birth_year)
+                ? String(me.birth_year)
+                : ""
+        );
+        setShowSensitiveContent(!!me.show_sensitive_content);
     }, [me]);
 
     const updateMeMutation = useMutation({
-        mutationFn: async () =>
-            authApi.updateMe({
+        mutationFn: async () => {
+            const trimmed = birthYear.trim();
+            let parsedBirthYear: number | null = null;
+            if (trimmed) {
+                const n = Number(trimmed);
+                const currentYear = new Date().getFullYear();
+                if (!Number.isFinite(n) || !Number.isInteger(n)) {
+                    throw new Error("Birth year must be a valid year.");
+                }
+                if (n < 1900 || n > currentYear) {
+                    throw new Error(
+                        `Birth year must be between 1900 and ${currentYear}.`
+                    );
+                }
+                parsedBirthYear = n;
+            }
+
+            return authApi.updateMe({
                 username: username.trim() || null,
                 email: email.trim() || null,
                 phone: phone.trim() || null,
                 wilaya_id: wilayaId || null,
-            }),
+                birth_year: parsedBirthYear,
+                show_sensitive_content: showSensitiveContent,
+            });
+        },
         onSuccess: async () => {
             setSaveMessage("Profile updated.");
             await queryClient.invalidateQueries({ queryKey: ["me"] });
+            await queryClient.invalidateQueries({ queryKey: ["feed"] });
         },
         onError: (err) => {
+            if (err instanceof Error && err.message) {
+                setSaveMessage(err.message);
+                return;
+            }
             setSaveMessage(getErrorMessage(err));
         },
     });
@@ -201,6 +234,49 @@ export default function ProfilePage() {
                                             className="mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-gray-900 dark:text-white"
                                             placeholder="optional"
                                         />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                            Birth year
+                                        </label>
+                                        <input
+                                            value={birthYear}
+                                            onChange={(e) =>
+                                                setBirthYear(e.target.value)
+                                            }
+                                            inputMode="numeric"
+                                            placeholder="e.g. 2000"
+                                            className="mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-gray-900 dark:text-white"
+                                        />
+                                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                            Used for 18+ sensitive content
+                                            policy.
+                                        </p>
+                                    </div>
+
+                                    <div className="sm:col-span-2">
+                                        <label className="flex items-start gap-3">
+                                            <input
+                                                type="checkbox"
+                                                checked={showSensitiveContent}
+                                                onChange={(e) =>
+                                                    setShowSensitiveContent(
+                                                        e.target.checked
+                                                    )
+                                                }
+                                                className="mt-1 h-4 w-4 rounded border-gray-300 dark:border-gray-600"
+                                            />
+                                            <span className="text-sm text-gray-800 dark:text-gray-200">
+                                                I’m 18+ and I want to see
+                                                sensitive/exclusive content
+                                            </span>
+                                        </label>
+                                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                            If you’re under 18, sensitive
+                                            content is hidden regardless of this
+                                            setting.
+                                        </p>
                                     </div>
                                 </div>
 

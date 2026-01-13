@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { adminApi } from "@/lib/api";
+import { RichTextEditor } from "@/components/editor/RichTextEditor";
+import { ReadMode } from "@/components/reader/ReadMode";
 
 type AdminPost = {
     post_id: string;
@@ -18,6 +20,7 @@ type AdminPost = {
 export default function PostsPage() {
     const [q, setQ] = useState("");
     const [selected, setSelected] = useState<AdminPost | null>(null);
+    const [locked, setLocked] = useState<boolean>(false);
     const [form, setForm] = useState({
         title: "",
         body: "",
@@ -82,6 +85,20 @@ export default function PostsPage() {
         },
         onSuccess: () => {
             postsQuery.refetch();
+        },
+    });
+
+    const lockMutation = useMutation({
+        mutationFn: async (nextLocked: boolean) => {
+            if (!selected) return;
+            const res = await adminApi.post(
+                `/admin/posts/${selected.post_id}/lock`,
+                { locked: nextLocked }
+            );
+            return res.data as any;
+        },
+        onSuccess: (_res, nextLocked) => {
+            setLocked(!!nextLocked);
         },
     });
 
@@ -164,6 +181,7 @@ export default function PostsPage() {
                                                     await loadPostDetails(
                                                         p.post_id
                                                     );
+                                                setLocked(!!details?.is_locked);
                                                 setForm({
                                                     title:
                                                         details.title ||
@@ -221,6 +239,33 @@ export default function PostsPage() {
                         </p>
                     ) : (
                         <div className="mt-4 space-y-3">
+                            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <div className="text-sm font-medium text-gray-900 dark:text-white">
+                                            Thread Lock
+                                        </div>
+                                        <div className="text-xs text-gray-600 dark:text-gray-400">
+                                            {locked
+                                                ? "Locked (no new comments)"
+                                                : "Open"}
+                                        </div>
+                                    </div>
+                                    <button
+                                        onClick={() =>
+                                            lockMutation.mutate(!locked)
+                                        }
+                                        className={`rounded-lg px-3 py-2 text-xs font-medium transition ${
+                                            locked
+                                                ? "bg-primary-500 text-white hover:bg-primary-600"
+                                                : "border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-900/30"
+                                        }`}
+                                    >
+                                        {locked ? "Unlock" : "Lock"}
+                                    </button>
+                                </div>
+                            </div>
+
                             <div className="flex gap-2">
                                 <button
                                     onClick={() => quickAction.mutate("active")}
@@ -263,17 +308,17 @@ export default function PostsPage() {
                                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                                     Body
                                 </label>
-                                <textarea
-                                    value={form.body}
-                                    onChange={(e) =>
-                                        setForm((f) => ({
-                                            ...f,
-                                            body: e.target.value,
-                                        }))
-                                    }
-                                    rows={8}
-                                    className="mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white"
-                                />
+                                <div className="mt-1">
+                                    <RichTextEditor
+                                        value={form.body}
+                                        onChange={(html) =>
+                                            setForm((f) => ({
+                                                ...f,
+                                                body: html,
+                                            }))
+                                        }
+                                    />
+                                </div>
                             </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
@@ -336,6 +381,13 @@ export default function PostsPage() {
                                     ? "Saving..."
                                     : "Save Changes"}
                             </button>
+
+                            <div className="pt-2">
+                                <div className="text-sm font-semibold text-gray-900 dark:text-white mb-2">
+                                    Preview (Read mode)
+                                </div>
+                                <ReadMode body={form.body} />
+                            </div>
                         </div>
                     )}
                 </div>

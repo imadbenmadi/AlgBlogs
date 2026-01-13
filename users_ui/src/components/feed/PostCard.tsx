@@ -11,19 +11,36 @@ import {
     Flag,
     MapPin,
     TrendingUp,
+    Bookmark,
+    Star,
 } from "lucide-react";
 import { FeedPost } from "@/types";
 import { WILAYAS } from "@/types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInView } from "react-intersection-observer";
 import { engagementApi } from "@/lib/api";
+import { postsApi } from "@/lib/api";
+import { useQueryClient } from "@tanstack/react-query";
+import { updatePostMetricsEverywhere } from "@/lib/query-cache";
+import { htmlToPlainText } from "@/lib/text";
+import { trackEvent } from "@/lib/analytics";
 
 interface PostCardProps {
     post: FeedPost;
     onView: (postId: string) => void;
+    position?: number;
+    surface?: string;
+    trackingContext?: Record<string, any>;
 }
 
-export function PostCard({ post, onView }: PostCardProps) {
+export function PostCard({
+    post,
+    onView,
+    position,
+    surface = "feed",
+    trackingContext,
+}: PostCardProps) {
+    const queryClient = useQueryClient();
     const { ref, inView } = useInView({
         threshold: 0.5,
         triggerOnce: true,
@@ -34,22 +51,65 @@ export function PostCard({ post, onView }: PostCardProps) {
     useEffect(() => {
         if (inView && !viewTracked.current) {
             onView(post.post_id);
+            trackEvent({
+                event_name: "feed_item_impression",
+                surface,
+                post_id: post.post_id,
+                topic_id: post.topic_id,
+                position,
+                ranking_reason: post.ranking_reason,
+                properties: {
+                    reason_codes: post.reason_codes || [],
+                    feed_score: post.feed_score,
+                    ranker_variant: post.ranker_variant,
+                    is_exploration: post.is_exploration,
+                    score_components: post.score_components,
+                    ...(trackingContext || {}),
+                },
+            });
             viewTracked.current = true;
         }
-    }, [inView, post.post_id, onView]);
+    }, [
+        inView,
+        onView,
+        post.post_id,
+        post.reason_codes,
+        post.feed_score,
+        post.ranking_reason,
+        post.ranker_variant,
+        post.is_exploration,
+        post.score_components,
+        post.topic_id,
+        position,
+        surface,
+        trackingContext,
+    ]);
 
     const wilayaName = WILAYAS[post.wilaya_id] || "Unknown";
     const timeAgo = formatDistanceToNow(new Date(post.created_at), {
         addSuffix: true,
     });
 
+    const isFeatured = useMemo(() => {
+        return Array.isArray(post.reason_codes)
+            ? post.reason_codes.includes("featured:admin")
+            : false;
+    }, [post.reason_codes]);
+
     const [localUpvotes, setLocalUpvotes] = useState<number | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
+    const [revealSensitive, setRevealSensitive] = useState(false);
+    const [localSaved, setLocalSaved] = useState<boolean | null>(null);
 
     const displayedUpvotes = useMemo(() => {
         if (localUpvotes != null) return localUpvotes;
         return post.metrics?.upvotes || 0;
     }, [localUpvotes, post.metrics?.upvotes]);
+
+    const displayedSaved = useMemo(() => {
+        if (localSaved != null) return localSaved;
+        return !!post.is_saved;
+    }, [localSaved, post.is_saved]);
 
     const requireAuthOrRedirect = (): boolean => {
         if (typeof window === "undefined") return false;
@@ -66,6 +126,10 @@ export function PostCard({ post, onView }: PostCardProps) {
         try {
             await engagementApi.upvote(post.post_id);
             setLocalUpvotes(displayedUpvotes + 1);
+            updatePostMetricsEverywhere(queryClient, post.post_id, (m) => ({
+                ...m,
+                upvotes: m.upvotes + 1,
+            }));
         } catch (e: any) {
             setActionError(e?.response?.data?.detail || "Failed to upvote");
         }
@@ -91,8 +155,73 @@ export function PostCard({ post, onView }: PostCardProps) {
         if (!requireAuthOrRedirect()) return;
         try {
             await engagementApi.downvote(post.post_id);
+            // We don't show a downvote count yet, so just refresh cached post data.
+            // This keeps detail pages / other lists consistent without a full reload.
+            updatePostMetricsEverywhere(queryClient, post.post_id, (m) => m);
         } catch (e: any) {
             setActionError(e?.response?.data?.detail || "Failed to downvote");
+        }
+    };
+
+    const updateSavedEverywhere = (postId: string, is_saved: boolean) => {
+        const update = (old: any) => {
+            if (!old) return old;
+            if (Array.isArray(old)) {
+                return old.map((p) =>
+                    p?.post_id === postId ? { ...p, is_saved } : p
+                );
+            }
+            if (typeof old === "object" && Array.isArray(old.items)) {
+                return {
+                    ...old,
+                    items: old.items.map((p: any) =>
+                        p?.post_id === postId ? { ...p, is_saved } : p
+                    ),
+                };
+            }
+            if (old?.post_id === postId) {
+                return { ...old, is_saved };
+            }
+            return old;
+        };
+
+        queryClient.setQueryData(["post", postId], (old: any) => update(old));
+        queryClient.setQueriesData({ queryKey: ["feed"] }, (old: any) =>
+            update(old)
+        );
+        queryClient.setQueriesData({ queryKey: ["explore"] }, (old: any) =>
+            update(old)
+        );
+        queryClient.setQueriesData({ queryKey: ["topic"] }, (old: any) =>
+            update(old)
+        );
+        queryClient.setQueriesData({ queryKey: ["my-posts"] }, (old: any) =>
+            update(old)
+        );
+        queryClient.setQueriesData({ queryKey: ["saved"] }, (old: any) =>
+            update(old)
+        );
+    };
+
+    const onSaveClick = async () => {
+        setActionError(null);
+        if (!requireAuthOrRedirect()) return;
+        const next = !displayedSaved;
+        setLocalSaved(next);
+        updateSavedEverywhere(post.post_id, next);
+        try {
+            if (next) {
+                await postsApi.savePost(post.post_id);
+            } else {
+                await postsApi.unsavePost(post.post_id);
+            }
+        } catch (e: any) {
+            // revert
+            setLocalSaved(!next);
+            updateSavedEverywhere(post.post_id, !next);
+            setActionError(
+                e?.response?.data?.detail || "Failed to update save"
+            );
         }
     };
 
@@ -130,16 +259,66 @@ export function PostCard({ post, onView }: PostCardProps) {
                             <span>Trending</span>
                         </div>
                     )}
+
+                    {isFeatured && (
+                        <div className="flex items-center space-x-1 px-3 py-1 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 rounded-full text-sm">
+                            <Star className="w-4 h-4" />
+                            <span>Featured</span>
+                        </div>
+                    )}
                 </div>
 
                 {/* Content */}
-                <Link href={`/posts/${encodeURIComponent(post.post_id)}`}>
+                <Link
+                    href={`/posts/${encodeURIComponent(post.post_id)}`}
+                    onClick={() => {
+                        trackEvent({
+                            event_name: "feed_item_click",
+                            surface,
+                            post_id: post.post_id,
+                            topic_id: post.topic_id,
+                            position,
+                            ranking_reason: post.ranking_reason,
+                            properties: {
+                                reason_codes: post.reason_codes || [],
+                                feed_score: post.feed_score,
+                                ranker_variant: post.ranker_variant,
+                                is_exploration: post.is_exploration,
+                                score_components: post.score_components,
+                                ...(trackingContext || {}),
+                            },
+                        });
+                    }}
+                >
                     <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2 hover:text-primary-500 transition">
                         {post.title}
                     </h3>
-                    <p className="text-gray-600 dark:text-gray-300 line-clamp-3 mb-4">
-                        {post.body}
-                    </p>
+                    <div className="relative mb-4">
+                        <p
+                            className={`text-gray-600 dark:text-gray-300 line-clamp-3 ${
+                                post.should_blur && !revealSensitive
+                                    ? "blur-sm select-none"
+                                    : ""
+                            }`}
+                        >
+                            {htmlToPlainText(post.body, 280)}
+                        </p>
+
+                        {post.should_blur && !revealSensitive ? (
+                            <button
+                                type="button"
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setRevealSensitive(true);
+                                }}
+                                className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/10 dark:bg-black/30 text-gray-900 dark:text-white text-sm font-medium"
+                                title="Sensitive content"
+                            >
+                                Sensitive content — click to view
+                            </button>
+                        ) : null}
+                    </div>
                 </Link>
 
                 {/* Reason Codes */}
@@ -196,6 +375,17 @@ export function PostCard({ post, onView }: PostCardProps) {
                     </div>
 
                     <div className="flex items-center gap-3">
+                        <button
+                            onClick={onSaveClick}
+                            className={`transition ${
+                                displayedSaved
+                                    ? "text-primary-500"
+                                    : "text-gray-500 dark:text-gray-400 hover:text-primary-500"
+                            }`}
+                            title={displayedSaved ? "Unsave" : "Save"}
+                        >
+                            <Bookmark className="w-5 h-5" />
+                        </button>
                         <button
                             onClick={onReportClick}
                             className="text-gray-500 dark:text-gray-400 hover:text-red-500 transition"

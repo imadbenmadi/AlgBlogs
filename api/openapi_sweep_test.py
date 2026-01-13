@@ -267,6 +267,7 @@ def main() -> int:
 
     # Run sweep
     allow_methods = {"get", "post", "put", "patch", "delete"}
+    method_order = ["get", "post", "put", "patch", "delete"]
 
     failures: List[Tuple[str, str, int, str]] = []
     total = 0
@@ -274,7 +275,10 @@ def main() -> int:
     for path, item in sorted(paths.items()):
         if not isinstance(item, dict):
             continue
-        for method, op in sorted(item.items()):
+        for method in method_order:
+            op = item.get(method)
+            if op is None:
+                continue
             if method.lower() not in allow_methods:
                 continue
             if not isinstance(op, dict):
@@ -357,6 +361,19 @@ def main() -> int:
                         "params": {},
                     }
 
+                if full_path == "/admin/automod/rules":
+                    # Must satisfy server-side validation.
+                    body_obj = {
+                        "pattern": "sweep_test",
+                        "applies_to": "posts",
+                        "action": "flag",
+                        "enabled": True,
+                    }
+
+                if full_path.startswith("/admin/posts/") and full_path.endswith("/lock"):
+                    # Avoid side-effects that break later comment tests.
+                    body_obj = {"locked": False}
+
                 # Avoid mutating sweep user's password/email (keeps subsequent /auth/login stable)
                 if method.lower() == "patch" and full_path.startswith("/admin/users/"):
                     body_obj = {"username": "sweep_edit"}
@@ -389,6 +406,15 @@ def main() -> int:
                     rid = data.get("run_id")
                     if rid:
                         known_ids["run_id"] = str(rid)
+                except Exception:
+                    pass
+
+            if method.lower() == "post" and full_path == "/admin/automod/rules" and res.ok:
+                try:
+                    data = json.loads(res.body or "{}")
+                    rid = data.get("id")
+                    if rid:
+                        known_ids["rule_id"] = str(rid)
                 except Exception:
                     pass
 

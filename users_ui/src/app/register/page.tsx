@@ -26,6 +26,11 @@ const schema = z.object({
     username: z.string().min(3, "Username must be at least 3 characters"),
     password: z.string().min(6, "Password must be at least 6 characters"),
     wilaya_id: z.coerce.number().int().min(1).max(58),
+    birth_year: z
+        .union([z.coerce.number().int().min(1900).max(2100), z.literal("")])
+        .optional()
+        .transform((v) => (v === "" ? undefined : (v as number | undefined))),
+    show_sensitive_content: z.boolean().optional().default(false),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -67,6 +72,8 @@ export default function RegisterPage() {
             username: "",
             password: "",
             wilaya_id: 16,
+            birth_year: undefined,
+            show_sensitive_content: false,
         },
     });
 
@@ -173,6 +180,36 @@ export default function RegisterPage() {
                             </p>
                         )}
                     </div>
+
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                            Birth year (for 18+ content)
+                        </label>
+                        <input
+                            type="number"
+                            inputMode="numeric"
+                            placeholder="e.g. 2002"
+                            {...register("birth_year")}
+                            className="mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                        />
+                        {errors.birth_year && (
+                            <p className="mt-1 text-sm text-red-600">
+                                {String(errors.birth_year.message)}
+                            </p>
+                        )}
+                    </div>
+
+                    <label className="flex items-start gap-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/30 p-3">
+                        <input
+                            type="checkbox"
+                            {...register("show_sensitive_content")}
+                            className="mt-1"
+                        />
+                        <span className="text-sm text-gray-700 dark:text-gray-300">
+                            I’m 18+ and I want to see sensitive/exclusive
+                            content
+                        </span>
+                    </label>
 
                     <button
                         type="submit"

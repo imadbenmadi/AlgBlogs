@@ -110,6 +110,7 @@ export default function MyPostsPage() {
                                         key={post.post_id}
                                         post={post}
                                         onView={handlePostView}
+                                        surface="profile_posts"
                                     />
                                 ))}
 

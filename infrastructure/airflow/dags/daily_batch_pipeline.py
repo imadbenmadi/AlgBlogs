@@ -58,10 +58,11 @@ dag = DAG(
     'algblogs_daily_batch_pipeline',
     default_args=default_args,
     description='AlgBlogs daily batch data pipeline',
-    schedule_interval='0 2 * * *',  # 2 AM daily
+    schedule_interval='*/10 * * * *',  # every 10 minutes
     start_date=datetime(2024, 1, 1),
     catchup=False,
-    max_active_runs=3,
+    # With a 10-minute schedule, avoid overlapping/backlog.
+    max_active_runs=1,
     tags=['algblogs', 'batch', 'production'],
 )
 

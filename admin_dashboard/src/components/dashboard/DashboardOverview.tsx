@@ -2,7 +2,13 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { adminApi } from "@/lib/api";
-import { Activity, Database, TrendingUp, AlertCircle } from "lucide-react";
+import {
+    Activity,
+    Database,
+    TrendingUp,
+    AlertCircle,
+    Star,
+} from "lucide-react";
 
 export function DashboardOverview() {
     const { data: stats, isLoading } = useQuery({
@@ -44,6 +50,13 @@ export function DashboardOverview() {
             icon: Activity,
             color: "text-green-600",
             bgColor: "bg-green-100 dark:bg-green-900/20",
+        },
+        {
+            name: "Featured Posts",
+            value: stats?.featured_count || 0,
+            icon: Star,
+            color: "text-yellow-700",
+            bgColor: "bg-yellow-100 dark:bg-yellow-900/20",
         },
         {
             name: "Trending Topics",
@@ -115,10 +128,11 @@ export function DashboardOverview() {
                         Run Pipeline
                     </a>
                     <a
-                        href="/events"
-                        className="flex items-center justify-center px-6 py-3 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition"
+                        href="/featured"
+                        className="flex items-center justify-center px-6 py-3 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition"
                     >
-                        Create Event
+                        <Star className="w-5 h-5 mr-2" />
+                        Feature Post
                     </a>
                 </div>
             </div>

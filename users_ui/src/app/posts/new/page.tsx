@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { RichTextEditor } from "@/components/editor/RichTextEditor";
 
 export default function NewPostPage() {
     const router = useRouter();
@@ -86,11 +87,10 @@ export default function NewPostPage() {
                             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                                 Body
                             </label>
-                            <textarea
+                            <RichTextEditor
                                 value={body}
-                                onChange={(e) => setBody(e.target.value)}
-                                className="w-full min-h-[220px] px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
-                                placeholder="Write your post..."
+                                onChange={setBody}
+                                placeholder="Use headings (H1/H2/H3) to build a left-side table of contents in read mode."
                             />
                         </div>
 

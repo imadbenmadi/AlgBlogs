@@ -19,6 +19,41 @@ interface SeedConfig {
     engagement_multiplier: number;
 }
 
+function toIntOr(value: string, fallback: number): number {
+    const n = Number.parseInt(value, 10);
+    return Number.isFinite(n) ? n : fallback;
+}
+
+function toFloatOr(value: string, fallback: number): number {
+    const n = Number.parseFloat(value);
+    return Number.isFinite(n) ? n : fallback;
+}
+
+function clamp(n: number, min: number, max: number): number {
+    return Math.max(min, Math.min(max, n));
+}
+
+function formatApiError(err: any): string {
+    const detail = err?.response?.data?.detail;
+    if (!detail) return err?.message || "An error occurred while seeding data";
+
+    // FastAPI validation errors are typically an array of {loc, msg, type, ...}
+    if (Array.isArray(detail)) {
+        const msgs = detail
+            .map((d) => {
+                if (!d) return null;
+                const loc = Array.isArray(d.loc) ? d.loc.join(".") : null;
+                const msg = typeof d.msg === "string" ? d.msg : JSON.stringify(d);
+                return loc ? `${loc}: ${msg}` : msg;
+            })
+            .filter(Boolean);
+        return msgs.length ? msgs.join("; ") : "Validation error";
+    }
+
+    if (typeof detail === "string") return detail;
+    return JSON.stringify(detail);
+}
+
 export function DataSeeder() {
     const [config, setConfig] = useState<SeedConfig>({
         users: 100,
@@ -75,7 +110,11 @@ export function DataSeeder() {
                             onChange={(e) =>
                                 setConfig({
                                     ...config,
-                                    users: parseInt(e.target.value) || 0,
+                                    users: clamp(
+                                        toIntOr(e.target.value, config.users),
+                                        1,
+                                        10000
+                                    ),
                                 })
                             }
                             className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
@@ -100,7 +139,14 @@ export function DataSeeder() {
                                 setConfig({
                                     ...config,
                                     posts_per_user:
-                                        parseInt(e.target.value) || 0,
+                                        clamp(
+                                            toIntOr(
+                                                e.target.value,
+                                                config.posts_per_user
+                                            ),
+                                            1,
+                                            50
+                                        ),
                                 })
                             }
                             className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
@@ -124,8 +170,14 @@ export function DataSeeder() {
                             onChange={(e) =>
                                 setConfig({
                                     ...config,
-                                    comments_per_post:
-                                        parseInt(e.target.value) || 0,
+                                    comments_per_post: clamp(
+                                        toIntOr(
+                                            e.target.value,
+                                            config.comments_per_post
+                                        ),
+                                        0,
+                                        20
+                                    ),
                                 })
                             }
                             className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
@@ -153,8 +205,14 @@ export function DataSeeder() {
                             onChange={(e) =>
                                 setConfig({
                                     ...config,
-                                    engagement_multiplier:
-                                        parseFloat(e.target.value) || 0,
+                                    engagement_multiplier: clamp(
+                                        toFloatOr(
+                                            e.target.value,
+                                            config.engagement_multiplier
+                                        ),
+                                        0.5,
+                                        10
+                                    ),
                                 })
                             }
                             className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
@@ -268,9 +326,7 @@ export function DataSeeder() {
                             Seeding Failed
                         </h3>
                         <p className="text-red-800 dark:text-red-400 text-sm">
-                            {(seedMutation.error as any)?.response?.data
-                                ?.detail ||
-                                "An error occurred while seeding data"}
+                            {formatApiError(seedMutation.error)}
                         </p>
                     </div>
                 </div>

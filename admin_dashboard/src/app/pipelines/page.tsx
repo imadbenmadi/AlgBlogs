@@ -19,6 +19,9 @@ type Pipeline = {
     is_paused?: boolean | null;
     tags?: any[];
     source?: string;
+    schedule_interval?: string | null;
+    timetable_description?: string | null;
+    next_dagrun?: string | null;
 };
 
 export default function PipelinesPage() {
@@ -36,6 +39,21 @@ export default function PipelinesPage() {
         staleTime: 30000,
     });
 
+    const configQuery = useQuery({
+        queryKey: ["admin", "config"],
+        queryFn: async () => {
+            const res = await adminApi.get("/admin/config");
+            return res.data as {
+                airflow_available: boolean;
+                airflow_api_url: string;
+                data_backend: string;
+                s3_bucket?: string | null;
+            };
+        },
+        staleTime: 30000,
+        retry: false,
+    });
+
     const pipelineOptions = useMemo(() => {
         const fromApi = pipelinesQuery.data?.pipelines
             ?.map((p) => p.pipeline_id)
@@ -43,6 +61,11 @@ export default function PipelinesPage() {
         if (fromApi && fromApi.length > 0) return fromApi;
         return ["algblogs_daily_batch_pipeline", "algblogs_backfill_pipeline"];
     }, [pipelinesQuery.data]);
+
+    const selectedPipeline = useMemo(() => {
+        const pipelines = pipelinesQuery.data?.pipelines || [];
+        return pipelines.find((p) => p.pipeline_id === pipelineName) || null;
+    }, [pipelinesQuery.data, pipelineName]);
 
     const runsQuery = useQuery({
         queryKey: ["pipeline-runs"],
@@ -92,6 +115,25 @@ export default function PipelinesPage() {
                     Trigger pipelines and monitor recent runs.
                 </p>
 
+                <div className="mt-3 text-sm text-gray-700 dark:text-gray-300">
+                    Airflow:{" "}
+                    {configQuery.data?.airflow_available ? (
+                        <span className="text-green-700 dark:text-green-300 font-medium">
+                            Connected
+                        </span>
+                    ) : (
+                        <span className="text-yellow-700 dark:text-yellow-300 font-medium">
+                            Offline (fallback mode)
+                        </span>
+                    )}
+                    {configQuery.data?.airflow_api_url ? (
+                        <span className="text-gray-500 dark:text-gray-400">
+                            {" "}
+                            ({configQuery.data.airflow_api_url})
+                        </span>
+                    ) : null}
+                </div>
+
                 <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                     <div>
                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -113,6 +155,36 @@ export default function PipelinesPage() {
                                 Using fallback pipeline list (Airflow may be
                                 offline).
                             </p>
+                        ) : null}
+
+                        {selectedPipeline ? (
+                            <div className="mt-2 text-xs text-gray-600 dark:text-gray-400 space-y-1">
+                                <div>
+                                    Schedule:{" "}
+                                    <span className="font-medium">
+                                        {selectedPipeline.timetable_description ||
+                                            selectedPipeline.schedule_interval ||
+                                            "—"}
+                                    </span>
+                                </div>
+                                <div>
+                                    Status:{" "}
+                                    <span className="font-medium">
+                                        {selectedPipeline.is_paused
+                                            ? "Paused"
+                                            : "Active"}
+                                    </span>
+                                    {selectedPipeline.next_dagrun ? (
+                                        <span>
+                                            {" "}
+                                            · Next:{" "}
+                                            {new Date(
+                                                selectedPipeline.next_dagrun
+                                            ).toLocaleString()}
+                                        </span>
+                                    ) : null}
+                                </div>
+                            </div>
                         ) : null}
                     </div>
 
@@ -145,6 +217,42 @@ export default function PipelinesPage() {
                         pipeline details
                     </Link>{" "}
                     to view runs and task logs.
+                </div>
+
+                <div className="mt-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/30 p-4">
+                    <div className="text-sm font-semibold text-gray-900 dark:text-white">
+                        Output dashboards
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-3 text-sm">
+                        <Link
+                            href="/trends"
+                            className="text-primary-500 hover:text-primary-600 font-medium"
+                        >
+                            Trends
+                        </Link>
+                        <Link
+                            href="/emotion"
+                            className="text-primary-500 hover:text-primary-600 font-medium"
+                        >
+                            Emotion
+                        </Link>
+                        <Link
+                            href="/community-health"
+                            className="text-primary-500 hover:text-primary-600 font-medium"
+                        >
+                            Community Health
+                        </Link>
+                        <Link
+                            href="/moderation"
+                            className="text-primary-500 hover:text-primary-600 font-medium"
+                        >
+                            Moderation
+                        </Link>
+                    </div>
+                    <div className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+                        Run the pipeline, then check these pages for curated
+                        results.
+                    </div>
                 </div>
             </div>
 

@@ -126,6 +126,19 @@ for execution_date in execution_dates:
 # COMMAND ----------
 
 # MAGIC %md
+# MAGIC ## Process Analytics Events
+
+# COMMAND ----------
+
+    dbutils.notebook.run(
+        "./analytics_events_clean",
+        timeout_seconds=3600,
+        arguments={"execution_date": execution_date, **common_args},
+    )
+
+# COMMAND ----------
+
+# MAGIC %md
 # MAGIC ## Process Manual Events
 
 # COMMAND ----------

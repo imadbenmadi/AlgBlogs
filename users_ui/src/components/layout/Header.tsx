@@ -64,12 +64,20 @@ export function Header() {
                             Feed
                         </Link>
                         {isLoggedIn ? (
-                            <Link
-                                href="/posts/new"
-                                className="text-gray-700 dark:text-gray-300 hover:text-primary-500 transition"
-                            >
-                                New Post
-                            </Link>
+                            <>
+                                <Link
+                                    href="/posts/new"
+                                    className="text-gray-700 dark:text-gray-300 hover:text-primary-500 transition"
+                                >
+                                    New Post
+                                </Link>
+                                <Link
+                                    href="/saved"
+                                    className="text-gray-700 dark:text-gray-300 hover:text-primary-500 transition"
+                                >
+                                    Saved
+                                </Link>
+                            </>
                         ) : null}
                         <Link
                             href="/trending"
@@ -147,12 +155,20 @@ export function Header() {
                             Feed
                         </Link>
                         {isLoggedIn ? (
-                            <Link
-                                href="/posts/new"
-                                className="block px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
-                            >
-                                New Post
-                            </Link>
+                            <>
+                                <Link
+                                    href="/posts/new"
+                                    className="block px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
+                                >
+                                    New Post
+                                </Link>
+                                <Link
+                                    href="/saved"
+                                    className="block px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
+                                >
+                                    Saved
+                                </Link>
+                            </>
                         ) : null}
                         <Link
                             href="/trending"

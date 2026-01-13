@@ -19,6 +19,15 @@ param(
 
 	[Parameter(Mandatory = $false)]
 	[switch]$SkipAdminDashboard
+	,
+	[Parameter(Mandatory = $false)]
+	[switch]$Production,
+
+	[Parameter(Mandatory = $false)]
+	[switch]$SkipBuild,
+
+	[Parameter(Mandatory = $false)]
+	[int]$ApiWorkers = 2
 )
 
 $ErrorActionPreference = "Stop"
@@ -34,6 +43,37 @@ if (-not $PSBoundParameters.ContainsKey("LogsDir") -or [string]::IsNullOrWhiteSp
 function Write-Section([string]$message) {
 	Write-Host ""
 	Write-Host $message
+}
+
+function Require-Env([string]$name) {
+	$value = [string]([Environment]::GetEnvironmentVariable($name))
+	if ([string]::IsNullOrWhiteSpace($value)) {
+		throw "Missing required environment variable '$name'. Set it in your env file ($EnvPath) or your shell env."
+	}
+}
+
+function Run-NpmBuild([string]$workingDir, [string]$outPath, [string]$errPath, [string]$label) {
+	Write-Host "- Building $label..."
+	$nodeModules = Join-Path $workingDir "node_modules"
+	if (-not (Test-Path -LiteralPath $nodeModules)) {
+		Write-Host "  - Installing dependencies (node_modules missing)..."
+		$pInstall = Start-Process -NoNewWindow -PassThru -Wait -FilePath "cmd.exe" -WorkingDirectory $workingDir -ArgumentList @(
+			"/c", "npm", "install"
+		) -RedirectStandardOutput $outPath -RedirectStandardError $errPath
+		if ($pInstall.ExitCode -ne 0) {
+			Write-Error "$label npm install failed (exit=$($pInstall.ExitCode))."
+			Tail-File $errPath 140
+			throw "$label npm install failed"
+		}
+	}
+	$p = Start-Process -NoNewWindow -PassThru -Wait -FilePath "cmd.exe" -WorkingDirectory $workingDir -ArgumentList @(
+		"/c", "npm", "run", "build"
+	) -RedirectStandardOutput $outPath -RedirectStandardError $errPath
+	if ($p.ExitCode -ne 0) {
+		Write-Error "$label build failed (exit=$($p.ExitCode))."
+		Tail-File $errPath 140
+		throw "$label build failed"
+	}
 }
 
 function Tail-File([string]$path, [int]$lines = 80) {
@@ -82,7 +122,11 @@ function Get-ProcessStartTimeIso($proc) {
 
 New-Item -ItemType Directory -Force -Path $LogsDir | Out-Null
 
-Write-Section "=== AlgBlogs local dev launcher ==="
+if ($Production) {
+	Write-Section "=== AlgBlogs PRODUCTION launcher ==="
+} else {
+	Write-Section "=== AlgBlogs local dev launcher ==="
+}
 
 # Load root .env once for the whole dev stack.
 try {
@@ -90,6 +134,17 @@ try {
 	Write-Host "Loaded env from: $EnvPath"
 } catch {
 	Write-Warning "Could not load env file at $EnvPath. Local API/UI can still run, but cloud integrations may fail. Details: $($_.Exception.Message)"
+}
+
+if ($Production) {
+	# These are required for production-safe operation.
+	# (api/main.py enforces JWT_SECRET in production; this pre-check gives a clearer error.)
+	$env:ALGBLOGS_ENV = "production"
+	$env:NODE_ENV = "production"
+	Require-Env "JWT_SECRET"
+	Require-Env "ADMIN_EMAIL"
+	Require-Env "ADMIN_PASSWORD"
+	Require-Env "NEXT_PUBLIC_API_URL"
 }
 
 # Always stop what the previous launcher run started (best-effort).
@@ -155,9 +210,13 @@ if (-not $SkipApi) {
 
 	$apiOut = Join-Path $LogsDir "api.$ts.out.log"
 	$apiErr = Join-Path $LogsDir "api.$ts.err.log"
-	$p = Start-Process -NoNewWindow -PassThru -FilePath $pythonExe -WorkingDirectory (Join-Path $RepoRoot "api") -ArgumentList @(
+	$apiArgs = @(
 		"-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"
-	) -RedirectStandardOutput $apiOut -RedirectStandardError $apiErr
+	)
+	if ($Production -and $ApiWorkers -gt 1) {
+		$apiArgs += @("--workers", "$ApiWorkers")
+	}
+	$p = Start-Process -NoNewWindow -PassThru -FilePath $pythonExe -WorkingDirectory (Join-Path $RepoRoot "api") -ArgumentList $apiArgs -RedirectStandardOutput $apiOut -RedirectStandardError $apiErr
 
 	Start-Sleep -Seconds 2
 	if ($p.HasExited) {
@@ -178,9 +237,22 @@ if (-not $SkipUsersUi) {
 
 	$usersOut = Join-Path $LogsDir "users_ui.$ts.out.log"
 	$usersErr = Join-Path $LogsDir "users_ui.$ts.err.log"
-	$p = Start-Process -NoNewWindow -PassThru -FilePath "cmd.exe" -WorkingDirectory (Join-Path $RepoRoot "users_ui") -ArgumentList @(
-		"/c", "npm", "run", "dev"
-	) -RedirectStandardOutput $usersOut -RedirectStandardError $usersErr
+	$usersBuildOut = Join-Path $LogsDir "users_ui.build.$ts.out.log"
+	$usersBuildErr = Join-Path $LogsDir "users_ui.build.$ts.err.log"
+	$usersDir = (Join-Path $RepoRoot "users_ui")
+	if ($Production -and -not $SkipBuild) {
+		Run-NpmBuild -workingDir $usersDir -outPath $usersBuildOut -errPath $usersBuildErr -label "users_ui"
+	}
+	if ($Production) {
+		# Use a fixed port for next start.
+		$p = Start-Process -NoNewWindow -PassThru -FilePath "cmd.exe" -WorkingDirectory $usersDir -ArgumentList @(
+			"/c", "set", "PORT=3000", "&", "npm", "run", "start"
+		) -RedirectStandardOutput $usersOut -RedirectStandardError $usersErr
+	} else {
+		$p = Start-Process -NoNewWindow -PassThru -FilePath "cmd.exe" -WorkingDirectory $usersDir -ArgumentList @(
+			"/c", "npm", "run", "dev"
+		) -RedirectStandardOutput $usersOut -RedirectStandardError $usersErr
+	}
 
 	Start-Sleep -Seconds 2
 	if ($p.HasExited) {
@@ -201,9 +273,21 @@ if (-not $SkipAdminDashboard) {
 
 	$adminOut = Join-Path $LogsDir "admin_dashboard.$ts.out.log"
 	$adminErr = Join-Path $LogsDir "admin_dashboard.$ts.err.log"
-	$p = Start-Process -NoNewWindow -PassThru -FilePath "cmd.exe" -WorkingDirectory (Join-Path $RepoRoot "admin_dashboard") -ArgumentList @(
-		"/c", "npm", "run", "dev"
-	) -RedirectStandardOutput $adminOut -RedirectStandardError $adminErr
+	$adminBuildOut = Join-Path $LogsDir "admin_dashboard.build.$ts.out.log"
+	$adminBuildErr = Join-Path $LogsDir "admin_dashboard.build.$ts.err.log"
+	$adminDir = (Join-Path $RepoRoot "admin_dashboard")
+	if ($Production -and -not $SkipBuild) {
+		Run-NpmBuild -workingDir $adminDir -outPath $adminBuildOut -errPath $adminBuildErr -label "admin_dashboard"
+	}
+	if ($Production) {
+		$p = Start-Process -NoNewWindow -PassThru -FilePath "cmd.exe" -WorkingDirectory $adminDir -ArgumentList @(
+			"/c", "set", "PORT=3001", "&", "npm", "run", "start"
+		) -RedirectStandardOutput $adminOut -RedirectStandardError $adminErr
+	} else {
+		$p = Start-Process -NoNewWindow -PassThru -FilePath "cmd.exe" -WorkingDirectory $adminDir -ArgumentList @(
+			"/c", "npm", "run", "dev"
+		) -RedirectStandardOutput $adminOut -RedirectStandardError $adminErr
+	}
 
 	Start-Sleep -Seconds 2
 	if ($p.HasExited) {

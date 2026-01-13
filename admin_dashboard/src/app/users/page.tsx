@@ -11,6 +11,9 @@ type AdminUser = {
     username: string;
     wilaya_id: number;
     created_at: string;
+    is_banned?: boolean;
+    ban_reason?: string | null;
+    banned_until?: string | null;
 };
 
 export default function UsersPage() {
@@ -23,6 +26,8 @@ export default function UsersPage() {
         wilaya_id: 16,
         password: "",
     });
+
+    const [banReason, setBanReason] = useState("");
 
     const usersQuery = useQuery({
         queryKey: ["admin", "users", q],
@@ -57,6 +62,34 @@ export default function UsersPage() {
             setSelected(updated);
             usersQuery.refetch();
             setForm((f) => ({ ...f, password: "" }));
+        },
+    });
+
+    const banMutation = useMutation({
+        mutationFn: async () => {
+            if (!selected) throw new Error("No user selected");
+            const res = await adminApi.post(`/admin/users/${selected.id}/ban`, {
+                reason: banReason || undefined,
+            });
+            return res.data as AdminUser;
+        },
+        onSuccess: (updated) => {
+            setSelected(updated);
+            usersQuery.refetch();
+        },
+    });
+
+    const unbanMutation = useMutation({
+        mutationFn: async () => {
+            if (!selected) throw new Error("No user selected");
+            const res = await adminApi.post(
+                `/admin/users/${selected.id}/unban`
+            );
+            return res.data as AdminUser;
+        },
+        onSuccess: (updated) => {
+            setSelected(updated);
+            usersQuery.refetch();
         },
     });
 
@@ -121,6 +154,7 @@ export default function UsersPage() {
                                         <th className="py-2 pr-4">Email</th>
                                         <th className="py-2 pr-4">Phone</th>
                                         <th className="py-2 pr-4">Wilaya</th>
+                                        <th className="py-2 pr-4">Banned</th>
                                         <th className="py-2 pr-4">Created</th>
                                     </tr>
                                 </thead>
@@ -143,6 +177,9 @@ export default function UsersPage() {
                                                         u.wilaya_id || 16,
                                                     password: "",
                                                 });
+                                                setBanReason(
+                                                    u.ban_reason || ""
+                                                );
                                             }}
                                         >
                                             <td className="py-2 pr-4 font-medium">
@@ -156,6 +193,17 @@ export default function UsersPage() {
                                             </td>
                                             <td className="py-2 pr-4">
                                                 {u.wilaya_id}
+                                            </td>
+                                            <td className="py-2 pr-4">
+                                                {u.is_banned ? (
+                                                    <span className="text-red-600 dark:text-red-300 font-medium">
+                                                        Yes
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-gray-500 dark:text-gray-400">
+                                                        No
+                                                    </span>
+                                                )}
                                             </td>
                                             <td className="py-2 pr-4 whitespace-nowrap">
                                                 {new Date(
@@ -180,6 +228,66 @@ export default function UsersPage() {
                         </p>
                     ) : (
                         <div className="mt-4 space-y-3">
+                            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <div className="text-sm font-medium text-gray-900 dark:text-white">
+                                            Moderation
+                                        </div>
+                                        <div className="text-xs text-gray-600 dark:text-gray-400">
+                                            Status:{" "}
+                                            {selected.is_banned
+                                                ? "BANNED"
+                                                : "Active"}
+                                        </div>
+                                        {selected.is_banned &&
+                                        selected.ban_reason ? (
+                                            <div className="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                                                Reason: {selected.ban_reason}
+                                            </div>
+                                        ) : null}
+                                    </div>
+
+                                    <div className="flex gap-2">
+                                        {selected.is_banned ? (
+                                            <button
+                                                onClick={() =>
+                                                    unbanMutation.mutate()
+                                                }
+                                                className="rounded-lg bg-primary-500 px-3 py-2 text-xs text-white hover:bg-primary-600"
+                                            >
+                                                Unban
+                                            </button>
+                                        ) : (
+                                            <button
+                                                onClick={() =>
+                                                    banMutation.mutate()
+                                                }
+                                                className="rounded-lg border border-red-300 dark:border-red-700 px-3 py-2 text-xs text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/20"
+                                            >
+                                                Ban
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {!selected.is_banned ? (
+                                    <div className="mt-3">
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                            Ban reason (optional)
+                                        </label>
+                                        <input
+                                            value={banReason}
+                                            onChange={(e) =>
+                                                setBanReason(e.target.value)
+                                            }
+                                            placeholder="Spam, harassment, ..."
+                                            className="mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white"
+                                        />
+                                    </div>
+                                ) : null}
+                            </div>
+
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                                     Email

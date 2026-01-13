@@ -131,5 +131,16 @@ for execution_date in dates:
         },
     )
 
+    # Analytics marts (facts)
+    dbutils.notebook.run(
+        "./analytics_marts",
+        timeout_seconds=7200,
+        arguments={
+            "execution_date": execution_date,
+            "mode": execution_mode,
+            "notebook_base_path": notebook_base_path,
+        },
+    )
+
 print("=== Curated pipeline completed successfully ===")
 dbutils.notebook.exit("Success")

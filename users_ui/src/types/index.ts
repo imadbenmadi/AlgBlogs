@@ -7,6 +7,8 @@ export interface User {
     wilaya_id: number;
     created_at: string;
     avatar_url?: string;
+    birth_year?: number | null;
+    show_sensitive_content?: boolean;
 }
 
 export interface Post {
@@ -35,11 +37,21 @@ export interface Post {
         sadness: number;
         neutral: number;
     };
+    moderation_decision?: string | null;
+    is_sensitive?: boolean;
+    should_blur?: boolean;
+    sensitive_label?: string | null;
+    is_locked?: boolean;
+    is_saved?: boolean;
 }
 
 export interface FeedPost extends Post {
     feed_score: number;
     reason_codes: string[];
+    ranking_reason?: string;
+    score_components?: Record<string, number>;
+    ranker_variant?: string;
+    is_exploration?: boolean;
 }
 
 export interface TrendingTopic {
@@ -55,12 +67,14 @@ export interface Comment {
     comment_id: string;
     post_id: string;
     user_id: string;
+    parent_comment_id?: string | null;
     body: string;
     created_at: string;
     author?: {
         username: string;
         avatar_url?: string;
     };
+    upvotes?: number;
 }
 
 export interface EngagementEvent {
