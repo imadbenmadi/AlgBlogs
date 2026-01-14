@@ -36,6 +36,9 @@ export function RichTextEditor({
     className,
 }: RichTextEditorProps) {
     const editor = useEditor({
+        // Next.js renders Client Components on the server for the initial HTML.
+        // Tiptap requires this flag to avoid hydration mismatches.
+        immediatelyRender: false,
         extensions: [
             StarterKit.configure({ heading: { levels: [1, 2, 3, 4] } }),
             Underline,
