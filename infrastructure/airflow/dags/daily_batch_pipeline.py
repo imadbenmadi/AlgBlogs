@@ -1,6 +1,26 @@
 """
 AlgBlogs Daily Batch Pipeline DAG
 Orchestrates the complete data pipeline from raw to curated
+
+
+
+
+used Spark and run it on Databricks.
+
+So the correct answer is:
+
+- Processing engine: Apache Spark (PySpark) — that’s the code doing the transforms (cleansing, joins, scoring, aggregations).
+- Execution platform: Databricks — it provides the Spark cluster/runtime and runs the notebooks/jobs.
+
+
+- “We process data with PySpark. Databricks is the managed platform where that Spark code runs, scheduled by Airflow.”
+
+- Airflow submits Databricks notebook runs: daily_batch_pipeline.py
+- The actual Spark pipelines are in PySpark notebooks/scripts: pipelines (e.g., moderation.py)
+
+
+
+
 """
 import os
 from datetime import datetime, timedelta
