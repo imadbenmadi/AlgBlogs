@@ -24,3 +24,16 @@
   - Missing today: API endpoints + dashboard pages to view it.
 
 If you want, I can wire the missing “analytics delivery” part end-to-end: add API endpoints for `topic_emotion_daily` + `community_health_daily` (with local fallback), then add admin pages (charts/tables) to satisfy the professor checklist visibly.
+
+
+---
+
+
+
+**Clear analytical goal**
+- Turn AlgBlogs content + engagement into **geo-aware (58 wilayas) daily intelligence products** that (1) **detect emerging trends** (event-based + organic), (2) **track platform/community health KPIs** (safety + engagement), and (3) **feed those signals into product decisions** like feed ranking and moderation. This is stated explicitly in the platform “Key Features” in README.md.
+
+**What we actually built to achieve it**
+- **Trend detection as a first-class data product**: `curated.topic_trends_daily` (event + organic) (IMPLEMENTATION_SUMMARY.md), implemented by the curated trend pipeline (trends.py) with a documented scoring/baseline approach (data_lineage.md) and exposed via the trends API (main.py, data_backend.py).
+- **Daily “platform health” KPIs**: `curated.community_health_daily` (IMPLEMENTATION_SUMMARY.md), computed by the KPI pipeline (community_health.py) and available via admin analytics endpoints (main.py, data_backend.py).
+- Supporting analytics signals that reinforce the above goals: `curated.topic_emotion_daily` (narrative/emotion tracking) and `curated.moderation_flags` (safety signals), plus `curated.feed_candidates_daily` which operationalizes these signals into ranked feed candidates (IMPLEMENTATION_SUMMARY.md, feed scoring logic described in data_lineage.md).
