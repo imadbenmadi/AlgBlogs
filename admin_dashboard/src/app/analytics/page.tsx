@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { adminApi } from "@/lib/api";
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { adminApi } from '@/lib/api';
 
 type AnalyticsOverview = {
     window_hours: number;
@@ -25,36 +25,33 @@ type AnalyticsModeration = {
 
 export default function AnalyticsPage() {
     const overviewQuery = useQuery({
-        queryKey: ["admin", "analytics", "overview"],
+        queryKey: ['admin', 'analytics', 'overview'],
         queryFn: async () => {
-            const res = await adminApi.get<AnalyticsOverview>(
-                "/admin/analytics/overview",
-                { params: { window_hours: 24 } }
-            );
+            const res = await adminApi.get<AnalyticsOverview>('/admin/analytics/overview', {
+                params: { window_hours: 24 },
+            });
             return res.data;
         },
         retry: false,
     });
 
     const adoptionQuery = useQuery({
-        queryKey: ["admin", "analytics", "adoption"],
+        queryKey: ['admin', 'analytics', 'adoption'],
         queryFn: async () => {
-            const res = await adminApi.get<AnalyticsAdoption>(
-                "/admin/analytics/adoption",
-                { params: { window_hours: 24 } }
-            );
+            const res = await adminApi.get<AnalyticsAdoption>('/admin/analytics/adoption', {
+                params: { window_hours: 24 },
+            });
             return res.data;
         },
         retry: false,
     });
 
     const moderationQuery = useQuery({
-        queryKey: ["admin", "analytics", "moderation"],
+        queryKey: ['admin', 'analytics', 'moderation'],
         queryFn: async () => {
-            const res = await adminApi.get<AnalyticsModeration>(
-                "/admin/analytics/moderation",
-                { params: { window_hours: 24 } }
-            );
+            const res = await adminApi.get<AnalyticsModeration>('/admin/analytics/moderation', {
+                params: { window_hours: 24 },
+            });
             return res.data;
         },
         retry: false,
@@ -69,25 +66,19 @@ export default function AnalyticsPage() {
     const topAdoption = useMemo(() => {
         const data = adoptionQuery.data;
         const entries = data?.adoption ? Object.entries(data.adoption) : [];
-        return entries
-            .sort((a, b) => (b[1]?.events || 0) - (a[1]?.events || 0))
-            .slice(0, 20);
+        return entries.sort((a, b) => (b[1]?.events || 0) - (a[1]?.events || 0)).slice(0, 20);
     }, [adoptionQuery.data]);
 
     const topModeration = useMemo(() => {
         const data = moderationQuery.data;
-        const entries = data?.events_by_name
-            ? Object.entries(data.events_by_name)
-            : [];
+        const entries = data?.events_by_name ? Object.entries(data.events_by_name) : [];
         return entries.sort((a, b) => (b[1] || 0) - (a[1] || 0)).slice(0, 20);
     }, [moderationQuery.data]);
 
     return (
-        <div className="p-8 space-y-6">
+        <div className="space-y-6">
             <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                    Analytics
-                </h1>
+                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Analytics</h1>
                 <p className="text-gray-600 dark:text-gray-400 mt-2">
                     Unified product analytics based on canonical events.
                 </p>
@@ -95,11 +86,9 @@ export default function AnalyticsPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                    <div className="text-sm text-gray-600 dark:text-gray-400">
-                        Events (24h)
-                    </div>
+                    <div className="text-sm text-gray-600 dark:text-gray-400">Events (24h)</div>
                     <div className="mt-2 text-3xl font-bold text-gray-900 dark:text-white">
-                        {overviewQuery.data?.total_events ?? "—"}
+                        {overviewQuery.data?.total_events ?? '—'}
                     </div>
                 </div>
 
@@ -108,14 +97,12 @@ export default function AnalyticsPage() {
                         Active users (24h)
                     </div>
                     <div className="mt-2 text-3xl font-bold text-gray-900 dark:text-white">
-                        {overviewQuery.data?.active_users ?? "—"}
+                        {overviewQuery.data?.active_users ?? '—'}
                     </div>
                 </div>
 
                 <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                    <div className="text-sm text-gray-600 dark:text-gray-400">
-                        Window
-                    </div>
+                    <div className="text-sm text-gray-600 dark:text-gray-400">Window</div>
                     <div className="mt-2 text-3xl font-bold text-gray-900 dark:text-white">
                         {overviewQuery.data?.window_hours ?? 24}h
                     </div>
@@ -140,17 +127,11 @@ export default function AnalyticsPage() {
                 </div>
 
                 {overviewQuery.isLoading ? (
-                    <p className="mt-4 text-gray-600 dark:text-gray-400">
-                        Loading...
-                    </p>
+                    <p className="mt-4 text-gray-600 dark:text-gray-400">Loading...</p>
                 ) : overviewQuery.isError ? (
-                    <p className="mt-4 text-red-600">
-                        Failed to load analytics.
-                    </p>
+                    <p className="mt-4 text-red-600">Failed to load analytics.</p>
                 ) : topEvents.length === 0 ? (
-                    <p className="mt-4 text-gray-600 dark:text-gray-400">
-                        No events recorded yet.
-                    </p>
+                    <p className="mt-4 text-gray-600 dark:text-gray-400">No events recorded yet.</p>
                 ) : (
                     <div className="mt-4 overflow-x-auto">
                         <table className="min-w-full text-sm">
@@ -166,9 +147,7 @@ export default function AnalyticsPage() {
                                         key={name}
                                         className="border-b border-gray-200 dark:border-gray-700"
                                     >
-                                        <td className="py-2 pr-4 font-mono text-xs">
-                                            {name}
-                                        </td>
+                                        <td className="py-2 pr-4 font-mono text-xs">{name}</td>
                                         <td className="py-2 pr-4">{count}</td>
                                     </tr>
                                 ))}
@@ -184,13 +163,9 @@ export default function AnalyticsPage() {
                         Feature adoption (24h)
                     </h2>
                     {adoptionQuery.isLoading ? (
-                        <p className="mt-4 text-gray-600 dark:text-gray-400">
-                            Loading...
-                        </p>
+                        <p className="mt-4 text-gray-600 dark:text-gray-400">Loading...</p>
                     ) : adoptionQuery.isError ? (
-                        <p className="mt-4 text-red-600">
-                            Failed to load adoption.
-                        </p>
+                        <p className="mt-4 text-red-600">Failed to load adoption.</p>
                     ) : topAdoption.length === 0 ? (
                         <p className="mt-4 text-gray-600 dark:text-gray-400">
                             No adoption data yet.
@@ -211,15 +186,9 @@ export default function AnalyticsPage() {
                                             key={name}
                                             className="border-b border-gray-200 dark:border-gray-700"
                                         >
-                                            <td className="py-2 pr-4 font-mono text-xs">
-                                                {name}
-                                            </td>
-                                            <td className="py-2 pr-4">
-                                                {v?.events ?? 0}
-                                            </td>
-                                            <td className="py-2 pr-4">
-                                                {v?.users ?? 0}
-                                            </td>
+                                            <td className="py-2 pr-4 font-mono text-xs">{name}</td>
+                                            <td className="py-2 pr-4">{v?.events ?? 0}</td>
+                                            <td className="py-2 pr-4">{v?.users ?? 0}</td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -233,13 +202,9 @@ export default function AnalyticsPage() {
                         Moderation signals (24h)
                     </h2>
                     {moderationQuery.isLoading ? (
-                        <p className="mt-4 text-gray-600 dark:text-gray-400">
-                            Loading...
-                        </p>
+                        <p className="mt-4 text-gray-600 dark:text-gray-400">Loading...</p>
                     ) : moderationQuery.isError ? (
-                        <p className="mt-4 text-red-600">
-                            Failed to load moderation KPIs.
-                        </p>
+                        <p className="mt-4 text-red-600">Failed to load moderation KPIs.</p>
                     ) : topModeration.length === 0 ? (
                         <p className="mt-4 text-gray-600 dark:text-gray-400">
                             No moderation events yet.
@@ -259,12 +224,8 @@ export default function AnalyticsPage() {
                                             key={name}
                                             className="border-b border-gray-200 dark:border-gray-700"
                                         >
-                                            <td className="py-2 pr-4 font-mono text-xs">
-                                                {name}
-                                            </td>
-                                            <td className="py-2 pr-4">
-                                                {count}
-                                            </td>
+                                            <td className="py-2 pr-4 font-mono text-xs">{name}</td>
+                                            <td className="py-2 pr-4">{count}</td>
                                         </tr>
                                     ))}
                                 </tbody>

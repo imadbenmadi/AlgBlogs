@@ -47,6 +47,15 @@ from pipelines.utils import (
 
 from schemas.curated.moderation_flags_schema import moderation_flags_ddl
 
+
+def _get_widget(name: str, default: str | None = None):
+    try:
+        if dbutils is not None:
+            return dbutils.widgets.get(name)
+    except Exception:
+        pass
+    return default
+
 # COMMAND ----------
 
 execution_date = get_execution_date()
@@ -124,7 +133,15 @@ def _with_scores(df, content_type, id_col):
     return scored
 
 
-with PipelineContext("curated_moderation") as ctx:
+run_id = _get_widget("run_id")
+dag_id = _get_widget("dag_id")
+task_id = _get_widget("task_id")
+
+pipeline_name = "curated_moderation"
+if dag_id and task_id:
+    pipeline_name = f"{dag_id}.{task_id}"
+
+with PipelineContext(pipeline_name, run_id=run_id) as ctx:
     posts_flags = _with_scores(df_posts, "post", "post_id")
     comments_flags = _with_scores(df_comments, "comment", "comment_id")
 

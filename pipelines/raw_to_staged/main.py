@@ -60,6 +60,13 @@ def _daterange(start_date: str, end_date: str):
 
 execution_mode = get_execution_mode()
 notebook_base_path = _get_widget("notebook_base_path")
+run_id = _get_widget("run_id")
+dag_id = _get_widget("dag_id")
+task_id = _get_widget("task_id")
+
+pipeline_name = "raw_to_staged"
+if dag_id and task_id:
+    pipeline_name = f"{dag_id}.{task_id}"
 
 if execution_mode == "backfill":
     start_date = _get_widget("start_date")
@@ -84,18 +91,23 @@ print(f"Execution Mode: {execution_mode}")
 if dbutils is None:
     raise RuntimeError("This orchestrator expects to run in Databricks (dbutils required)")
 
-common_args = {"mode": execution_mode}
+common_args = {
+    "mode": execution_mode,
+    "run_id": run_id,
+    "dag_id": dag_id,
+}
 if notebook_base_path:
     common_args["notebook_base_path"] = notebook_base_path
 
-for execution_date in execution_dates:
-    print(f"--- Raw to Staged: {execution_date} ---")
+with PipelineContext(pipeline_name, run_id=run_id) as ctx:
+    for execution_date in execution_dates:
+        print(f"--- Raw to Staged: {execution_date} ---")
 
-    dbutils.notebook.run(
-        "./posts_clean",
-        timeout_seconds=3600,
-        arguments={"execution_date": execution_date, **common_args},
-    )
+        dbutils.notebook.run(
+            "./posts_clean",
+            timeout_seconds=3600,
+            arguments={"execution_date": execution_date, "task_id": "posts_clean", **common_args},
+        )
 
 # COMMAND ----------
 
@@ -104,11 +116,11 @@ for execution_date in execution_dates:
 
 # COMMAND ----------
 
-    dbutils.notebook.run(
-        "./comments_clean",
-        timeout_seconds=3600,
-        arguments={"execution_date": execution_date, **common_args},
-    )
+        dbutils.notebook.run(
+            "./comments_clean",
+            timeout_seconds=3600,
+            arguments={"execution_date": execution_date, "task_id": "comments_clean", **common_args},
+        )
 
 # COMMAND ----------
 
@@ -117,11 +129,11 @@ for execution_date in execution_dates:
 
 # COMMAND ----------
 
-    dbutils.notebook.run(
-        "./engagement_clean",
-        timeout_seconds=3600,
-        arguments={"execution_date": execution_date, **common_args},
-    )
+        dbutils.notebook.run(
+            "./engagement_clean",
+            timeout_seconds=3600,
+            arguments={"execution_date": execution_date, "task_id": "engagement_clean", **common_args},
+        )
 
 # COMMAND ----------
 
@@ -130,11 +142,11 @@ for execution_date in execution_dates:
 
 # COMMAND ----------
 
-    dbutils.notebook.run(
-        "./analytics_events_clean",
-        timeout_seconds=3600,
-        arguments={"execution_date": execution_date, **common_args},
-    )
+        dbutils.notebook.run(
+            "./analytics_events_clean",
+            timeout_seconds=3600,
+            arguments={"execution_date": execution_date, "task_id": "analytics_events_clean", **common_args},
+        )
 
 # COMMAND ----------
 
@@ -143,11 +155,11 @@ for execution_date in execution_dates:
 
 # COMMAND ----------
 
-    dbutils.notebook.run(
-        "./manual_events_clean",
-        timeout_seconds=3600,
-        arguments={"execution_date": execution_date, **common_args},
-    )
+        dbutils.notebook.run(
+            "./manual_events_clean",
+            timeout_seconds=3600,
+            arguments={"execution_date": execution_date, "task_id": "manual_events_clean", **common_args},
+        )
 
 # COMMAND ----------
 

@@ -1,26 +1,35 @@
-# AlgBlogs — How to run + AWS deploy (MongoDB + CI/CD)
+# AlgBlogs — DevOps guide (local run + AWS deploy + CI/CD)
 
-This repo already has a working platform:
+This repository contains a complete platform (product + data + operations):
 
-- **API**: FastAPI (Python) in `api/`
-- **Users UI**: Next.js in `users_ui/`
-- **Admin dashboard**: Next.js in `admin_dashboard/`
+- API: FastAPI (Python)
+- Users UI: Next.js
+- Admin dashboard: Next.js
+- Data platform: pipelines + schemas + quality artifacts
 
-For the DevOps semester rubric, the platform is upgraded so you can:
+This document is written in a DevOps-module style: it explains what you can demo, how to run locally, how to deploy to AWS, and how CI/CD is wired.
 
-- run locally with **MongoDB** (NoSQL) using Docker Compose
-- deploy to **AWS** using Terraform
-- deploy automatically with **GitHub Actions** (build → push to ECR → restart via SSM)
+## What this project demonstrates (DevOps rubric mapping)
 
-## 0) What you need installed (local)
+- Containerization: Dockerfiles for API and UI + Docker Compose for local runs
+- IaC: Terraform provisions AWS resources (EC2 + ECR + IAM + security group + elastic IP)
+- CI: GitHub Actions builds and runs a basic API smoke test
+- CD: GitHub Actions deploys to AWS (push images to ECR + restart the VM via SSM)
+- Secrets management: app secrets are injected via GitHub Secrets / Terraform variables
 
-Windows recommended installs:
+## Prerequisites (local)
 
-- **Git**
-- **Docker Desktop** (enable WSL2 backend)
-- (optional) **Node 20+** and **Python 3.11+** if you want to run without Docker
+Recommended on Windows:
 
-## 1) Run locally (easiest): Docker Compose + MongoDB
+- Git
+- Docker Desktop (WSL2 backend enabled)
+
+Optional (only if you want to run without Docker):
+
+- Node.js 20+
+- Python 3.11+
+
+## Local run (recommended): Docker Compose + MongoDB
 
 From the repo root:
 
@@ -32,12 +41,12 @@ Open:
 
 - Users UI: http://localhost:3000
 - API health: http://localhost:8000/health
-- API docs (Swagger): http://localhost:8000/docs
+- API docs: http://localhost:8000/docs
 
-Default admin credentials (dev):
+Dev admin credentials:
 
-- email: `admin@admin.com`
-- password: `admin1234`
+- email: admin@admin.com
+- password: admin1234
 
 Stop:
 
@@ -45,115 +54,122 @@ Stop:
 docker compose -f docker-compose.local.yml down
 ```
 
-### Local settings (MongoDB vs SQLite)
+### Local database mode (MongoDB vs SQLite)
 
 The API supports two auth/user storage modes:
 
-- default: **SQLite** (no extra setup)
-- upgrade: **MongoDB** (NoSQL) by env vars
+- SQLite (default): simplest, no extra services
+- MongoDB (NoSQL): enabled by environment variables
 
-`docker-compose.local.yml` already runs the API in Mongo mode:
+`docker-compose.local.yml` runs the API in Mongo mode:
 
 - `ALGBLOGS_AUTH_STORE=mongo`
 - `ALGBLOGS_MONGO_URI=mongodb://mongo:27017`
 - `ALGBLOGS_MONGO_DB=algblogs`
 
-## 2) Run locally (without Docker): PowerShell launcher
+## Local run (alternative): Windows launcher scripts
 
-There is a Windows launcher that starts the dev stack:
+If you prefer to run without Docker, the repo provides scripts that start/stop services:
 
 ```powershell
 ./run_all.ps1
 ```
 
-If you want “production mode” locally (requires env vars):
-
-```powershell
-./run_all.ps1 -Production
-```
-
-If you get port conflicts, it usually fixes them automatically (it stops anything listening on 8000/3000/3001). If not, run:
+If ports are busy:
 
 ```powershell
 ./stop_all.ps1 -Force
 ```
 
-## 3) AWS deployment overview
+## CI pipeline (what runs on every PR)
 
-The AWS deployment uses:
+CI is defined in `.github/workflows/ci.yml`:
 
-- **Terraform** stack in `infrastructure/terraform_app/`
-- **ECR** repositories for `api` and `users_ui` images
-- **EC2** (single VM) that runs Docker Compose
-- **MongoDB** runs as a container on the VM (internal only)
-- **SSM** to run `/opt/algblogs/deploy.sh` from CI/CD
+- API
+    - installs Python deps
+    - `compileall` to catch syntax/import issues
+    - starts Uvicorn and runs `api/openapi_sweep_test.py`
+- Users UI
+    - installs Node deps
+    - runs `npm run build`
+
+## AWS deployment architecture (simple but real)
+
+The AWS app deployment uses the Terraform stack in `infrastructure/terraform_app/`:
+
+- EC2: runs Docker and Docker Compose
+- ECR: stores the built images for `api` and `users_ui`
+- SSM: CI/CD runs commands on the EC2 instance without SSH
+- MongoDB: runs as a container on the VM (internal only)
+- Elastic IP: stable public IP for demo links
 
 After deploy:
 
-- UI: `http://<EC2_ELASTIC_IP>`
-- API: `http://<EC2_ELASTIC_IP>:8000`
+- UI: `http://<elastic-ip>`
+- API: `http://<elastic-ip>:8000` (Swagger at `/docs`)
 
-## 4) One-time AWS prerequisites
+## AWS prerequisites (one time)
 
-### 4.1 Create an S3 bucket for Terraform state (one time)
+### 1) Terraform state bucket (S3)
 
-Terraform is configured with an S3 backend in `infrastructure/terraform_app/main.tf`.
+Terraform uses an S3 backend configured in `infrastructure/terraform_app/main.tf`.
 
-1. Create an S3 bucket (must be globally unique), for example:
+1. Create an S3 bucket (must be globally unique)
+2. Update the backend bucket name in `infrastructure/terraform_app/main.tf`
 
-- `algblogs-terraform-state-yourname`
+Important: the bucket must exist before `terraform init` runs.
 
-2. Edit `infrastructure/terraform_app/main.tf` and set:
+### 2) GitHub Actions role (OIDC)
 
-- `backend "s3" { bucket = "..." }`
+The deployment workflow assumes an AWS IAM role via GitHub OIDC (no long-lived AWS keys).
 
-Important: the S3 bucket must exist **before** `terraform init` runs.
+The role must allow:
 
-### 4.2 Create a GitHub Actions AWS role (OIDC)
-
-The workflow `.github/workflows/deploy_aws.yml` uses OIDC (no long-lived AWS keys).
-
-You must create an IAM role in AWS that trusts GitHub OIDC and has permissions for:
-
-- Terraform resources it creates (EC2, EIP, SG, IAM role/profile, ECR)
+- Terraform-managed resources (EC2/EIP/SG/IAM/ECR)
 - ECR push/pull
-- SSM SendCommand + read invocation
+- SSM SendCommand + read command status
 
-For a semester project demo, the simplest is to attach a broad policy (like admin) to the role. If you need a tighter policy later, you can restrict it.
+## Required GitHub Secrets
 
-## 5) Set required GitHub Secrets
+Create these in GitHub → Settings → Secrets and variables → Actions:
 
-In your GitHub repo settings → **Secrets and variables** → **Actions**, create:
+- `AWS_ROLE_ARN`
+- `JWT_SECRET`
+- `ADMIN_EMAIL`
+- `ADMIN_PASSWORD`
 
-- `AWS_ROLE_ARN` — IAM role to assume (OIDC)
-- `JWT_SECRET` — random string used by the API
-- `ADMIN_EMAIL` — admin email (example: `admin@admin.com`)
-- `ADMIN_PASSWORD` — admin password (example: `admin1234`)
+## Deploy to AWS (CI/CD)
 
-## 6) Deploy to AWS (CI/CD)
+Deployment is defined in `.github/workflows/deploy_aws.yml`.
 
-Once the bucket + role + secrets are set:
+On every push to `main`:
 
-1. Push to `main`.
-2. GitHub Actions runs `Deploy (AWS)`:
-    - `terraform apply` in `infrastructure/terraform_app/`
-    - build & push Docker images to ECR
-    - SSM runs `sudo /opt/algblogs/deploy.sh` on the EC2 instance
-3. The workflow prints the URLs at the end.
+1. `terraform apply` provisions/updates infra
+2. Docker images are built and pushed to ECR
+3. SSM runs `sudo /opt/algblogs/deploy.sh` on the EC2 instance to pull and restart containers
 
-## 7) Common problems / quick fixes
+The workflow prints the final UI/API URLs at the end.
 
-- **Docker build fails on Windows**: ensure Docker Desktop is running and WSL2 is enabled.
-- **Port already in use**: stop local servers or run `./stop_all.ps1 -Force`, then retry.
-- **CI deploy fails on `terraform init`**: usually the state bucket doesn’t exist or the backend bucket name is wrong in `infrastructure/terraform_app/main.tf`.
-- **SSM not ready**: EC2 needs a couple minutes after first creation; the deploy workflow waits, but brand new accounts/VPCs sometimes take longer.
-- **UI can’t call API in AWS**: the UI image is built with `NEXT_PUBLIC_API_URL=http://<EIP>:8000`. If you recreated the EIP, redeploy so the UI image is rebuilt.
+## Demo checklist (for your module presentation)
 
-## 8) Files you’ll care about
+- Local run: show `docker compose ... up --build` and open the UI + API docs
+- CI: open GitHub Actions and show the CI job passing on a PR
+- IaC: show `infrastructure/terraform_app/` and a Terraform apply in Actions
+- CD: show ECR images + SSM command execution
+- Live app: open the public Elastic IP URL and show API `/docs`
 
-- Local run: `docker-compose.local.yml`
-- API: `api/main.py`, `api/requirements.txt`
-- UI: `users_ui/`
-- AWS Terraform: `infrastructure/terraform_app/`
+## Common issues
+
+- Docker on Windows: ensure Docker Desktop is running (WSL2 enabled)
+- `terraform init` fails: backend bucket name is wrong or bucket doesn’t exist
+- SSM not ready: a brand-new instance can take 1–3 minutes to appear in SSM
+- UI can’t call API in AWS: redeploy so the UI image is rebuilt with the current Elastic IP
+
+## Key files
+
+- Local: `docker-compose.local.yml`, `run_all.ps1`
+- API: `api/main.py`, `api/Dockerfile`, `api/requirements.txt`
+- UI: `users_ui/Dockerfile`
+- AWS IaC: `infrastructure/terraform_app/`
 - CI: `.github/workflows/ci.yml`
-- Deploy: `.github/workflows/deploy_aws.yml`
+- CD: `.github/workflows/deploy_aws.yml`

@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { useQuery } from "@tanstack/react-query";
-import { adminApi } from "@/lib/api";
+import { useQuery } from '@tanstack/react-query';
+import { adminApi } from '@/lib/api';
 
 type TrendItem = {
     topic_id: string;
@@ -14,9 +14,9 @@ type TrendItem = {
 
 export default function TrendsPage() {
     const trendsQuery = useQuery({
-        queryKey: ["trends"],
+        queryKey: ['trends'],
         queryFn: async () => {
-            const res = await adminApi.get<TrendItem[]>("/trends", {
+            const res = await adminApi.get<TrendItem[]>('/trends', {
                 params: { limit: 50 },
             });
             return res.data;
@@ -26,14 +26,14 @@ export default function TrendsPage() {
     });
 
     return (
-        <div className="p-8 space-y-6">
+        <div className="space-y-6">
             <div>
                 <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
                     Trends Analytics
                 </h1>
                 <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    Real trends computed from curated/staged tables when
-                    available, with safe fallbacks.
+                    Real trends computed from curated/staged tables when available, with safe
+                    fallbacks.
                 </p>
             </div>
 
@@ -51,9 +51,7 @@ export default function TrendsPage() {
                 </div>
 
                 {trendsQuery.isLoading ? (
-                    <p className="mt-4 text-gray-600 dark:text-gray-400">
-                        Loading...
-                    </p>
+                    <p className="mt-4 text-gray-600 dark:text-gray-400">Loading...</p>
                 ) : trendsQuery.isError ? (
                     <p className="mt-4 text-red-600">Failed to load trends.</p>
                 ) : (
@@ -71,9 +69,7 @@ export default function TrendsPage() {
                             <tbody className="text-gray-800 dark:text-gray-200">
                                 {(trendsQuery.data || []).map((t) => (
                                     <tr
-                                        key={`${t.topic_id}-${
-                                            t.wilaya_id ?? "all"
-                                        }`}
+                                        key={`${t.topic_id}-${t.wilaya_id ?? 'all'}`}
                                         className="border-b border-gray-200 dark:border-gray-700"
                                     >
                                         <td className="py-2 pr-4 font-medium">
@@ -83,16 +79,10 @@ export default function TrendsPage() {
                                             {t.post_count.toLocaleString()}
                                         </td>
                                         <td className="py-2 pr-4">
-                                            {Number(t.trend_score || 0).toFixed(
-                                                2
-                                            )}
+                                            {Number(t.trend_score || 0).toFixed(2)}
                                         </td>
-                                        <td className="py-2 pr-4">
-                                            {t.trend_type}
-                                        </td>
-                                        <td className="py-2 pr-4">
-                                            {t.wilaya_id ?? "—"}
-                                        </td>
+                                        <td className="py-2 pr-4">{t.trend_type}</td>
+                                        <td className="py-2 pr-4">{t.wilaya_id ?? '—'}</td>
                                     </tr>
                                 ))}
                             </tbody>

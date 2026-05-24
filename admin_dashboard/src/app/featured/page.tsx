@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { adminApi } from "@/lib/api";
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { adminApi } from '@/lib/api';
 
 type FeaturedPostItem = {
     post_id: string;
@@ -15,12 +15,12 @@ type FeaturedPostItem = {
 };
 
 export default function FeaturedPostsPage() {
-    const [postId, setPostId] = useState("");
+    const [postId, setPostId] = useState('');
 
     const featuredQuery = useQuery({
-        queryKey: ["featured-posts"],
+        queryKey: ['featured-posts'],
         queryFn: async () => {
-            const res = await adminApi.get("/admin/featured-posts");
+            const res = await adminApi.get('/admin/featured-posts');
             return res.data as FeaturedPostItem[];
         },
         refetchInterval: 30000,
@@ -29,20 +29,18 @@ export default function FeaturedPostsPage() {
     const addMutation = useMutation({
         mutationFn: async () => {
             const body = { post_id: postId.trim() };
-            const res = await adminApi.post("/admin/featured-posts", body);
+            const res = await adminApi.post('/admin/featured-posts', body);
             return res.data as FeaturedPostItem;
         },
         onSuccess: () => {
-            setPostId("");
+            setPostId('');
             featuredQuery.refetch();
         },
     });
 
     const removeMutation = useMutation({
         mutationFn: async (pid: string) => {
-            await adminApi.delete(
-                `/admin/featured-posts/${encodeURIComponent(pid)}`
-            );
+            await adminApi.delete(`/admin/featured-posts/${encodeURIComponent(pid)}`);
         },
         onSuccess: () => featuredQuery.refetch(),
     });
@@ -50,22 +48,18 @@ export default function FeaturedPostsPage() {
     const sorted = useMemo(() => {
         const items = [...(featuredQuery.data || [])];
         items.sort((a, b) =>
-            String(b.featured_at || "").localeCompare(
-                String(a.featured_at || "")
-            )
+            String(b.featured_at || '').localeCompare(String(a.featured_at || '')),
         );
         return items;
     }, [featuredQuery.data]);
 
     return (
-        <div className="p-8 space-y-6">
+        <div className="space-y-6">
             <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                    Featured Posts
-                </h1>
+                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Featured Posts</h1>
                 <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    Admin-curated posts pinned/boosted in the feed (similar to
-                    manual trend influence).
+                    Admin-curated posts pinned/boosted in the feed (similar to manual trend
+                    influence).
                 </p>
             </div>
 
@@ -94,14 +88,14 @@ export default function FeaturedPostsPage() {
                         disabled={addMutation.isPending || !postId.trim()}
                         className="rounded-lg bg-yellow-600 px-4 py-2 text-white font-medium hover:bg-yellow-700 transition disabled:opacity-60"
                     >
-                        {addMutation.isPending ? "Featuring..." : "Feature"}
+                        {addMutation.isPending ? 'Featuring...' : 'Feature'}
                     </button>
                 </div>
 
                 {addMutation.isError ? (
                     <div className="mt-4 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 p-3 text-sm text-red-700 dark:text-red-300">
                         {(addMutation.error as any)?.response?.data?.detail ||
-                            "Failed to feature post"}
+                            'Failed to feature post'}
                     </div>
                 ) : null}
             </div>
@@ -120,17 +114,11 @@ export default function FeaturedPostsPage() {
                 </div>
 
                 {featuredQuery.isLoading ? (
-                    <p className="mt-4 text-gray-600 dark:text-gray-400">
-                        Loading...
-                    </p>
+                    <p className="mt-4 text-gray-600 dark:text-gray-400">Loading...</p>
                 ) : featuredQuery.isError ? (
-                    <p className="mt-4 text-red-600">
-                        Failed to load featured posts.
-                    </p>
+                    <p className="mt-4 text-red-600">Failed to load featured posts.</p>
                 ) : sorted.length === 0 ? (
-                    <p className="mt-4 text-gray-600 dark:text-gray-400">
-                        No featured posts yet.
-                    </p>
+                    <p className="mt-4 text-gray-600 dark:text-gray-400">No featured posts yet.</p>
                 ) : (
                     <div className="mt-4 overflow-x-auto">
                         <table className="min-w-full text-sm">
@@ -152,37 +140,23 @@ export default function FeaturedPostsPage() {
                                         className="border-b border-gray-100 dark:border-gray-700/60"
                                     >
                                         <td className="py-2 pr-4">
-                                            {p.title || "(unknown title)"}
+                                            {p.title || '(unknown title)'}
                                         </td>
-                                        <td className="py-2 pr-4 font-mono text-xs">
-                                            {p.post_id}
-                                        </td>
-                                        <td className="py-2 pr-4">
-                                            {p.topic_id ?? "—"}
-                                        </td>
-                                        <td className="py-2 pr-4">
-                                            {p.wilaya_id ?? "—"}
-                                        </td>
+                                        <td className="py-2 pr-4 font-mono text-xs">{p.post_id}</td>
+                                        <td className="py-2 pr-4">{p.topic_id ?? '—'}</td>
+                                        <td className="py-2 pr-4">{p.wilaya_id ?? '—'}</td>
                                         <td className="py-2 pr-4 text-xs text-gray-700 dark:text-gray-300">
                                             {p.featured_at
-                                                ? new Date(
-                                                      p.featured_at
-                                                  ).toLocaleString()
-                                                : "—"}
+                                                ? new Date(p.featured_at).toLocaleString()
+                                                : '—'}
                                         </td>
                                         <td className="py-2 pr-4 text-xs text-gray-700 dark:text-gray-300">
-                                            {p.featured_by ?? "—"}
+                                            {p.featured_by ?? '—'}
                                         </td>
                                         <td className="py-2 pr-4">
                                             <button
-                                                onClick={() =>
-                                                    removeMutation.mutate(
-                                                        p.post_id
-                                                    )
-                                                }
-                                                disabled={
-                                                    removeMutation.isPending
-                                                }
+                                                onClick={() => removeMutation.mutate(p.post_id)}
+                                                disabled={removeMutation.isPending}
                                                 className="text-sm text-red-600 hover:text-red-700"
                                             >
                                                 Remove

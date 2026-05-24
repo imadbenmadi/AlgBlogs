@@ -47,6 +47,15 @@ from pipelines.utils import (
 
 from schemas.curated.topic_emotion_daily_schema import topic_emotion_daily_ddl
 
+
+def _get_widget(name: str, default: str | None = None):
+    try:
+        if dbutils is not None:
+            return dbutils.widgets.get(name)
+    except Exception:
+        pass
+    return default
+
 # COMMAND ----------
 
 execution_date = get_execution_date()
@@ -84,7 +93,15 @@ df_posts = df_posts.fillna({
 
 emotion_strength = greatest(col("anger"), col("joy"), col("fear"), col("sadness"), col("neutral"))
 
-with PipelineContext("curated_emotion") as ctx:
+run_id = _get_widget("run_id")
+dag_id = _get_widget("dag_id")
+task_id = _get_widget("task_id")
+
+pipeline_name = "curated_emotion"
+if dag_id and task_id:
+    pipeline_name = f"{dag_id}.{task_id}"
+
+with PipelineContext(pipeline_name, run_id=run_id) as ctx:
     df_daily = df_posts.withColumn("emotion_strength", emotion_strength).groupBy(
         "date",
         "topic_id",

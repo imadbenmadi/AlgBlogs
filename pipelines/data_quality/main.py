@@ -28,7 +28,7 @@ def _add_repo_to_syspath():
 
 _add_repo_to_syspath()
 
-from pipelines.utils import DataQualityValidator
+from pipelines.utils import DataQualityValidator, PipelineContext
 
 # COMMAND ----------
 
@@ -63,6 +63,14 @@ def _filter_by_execution_date(df, execution_date: str):
 
 
 execution_date = _get_widget("execution_date")
+run_id = _get_widget("run_id")
+dag_id = _get_widget("dag_id")
+task_id = _get_widget("task_id")
+
+pipeline_name = "data_quality_validation"
+if dag_id and task_id:
+    pipeline_name = f"{dag_id}.{task_id}"
+
 validator = DataQualityValidator(execution_date or "")
 
 # Staged checks
@@ -82,13 +90,16 @@ trends_df = _filter_by_execution_date(
 )
 validator.validate_curated_trends(trends_df)
 
-results = validator.run_all_checks()
+with PipelineContext(pipeline_name, run_id=run_id) as ctx:
+    results = validator.run_all_checks()
 
-# Persist report (writes a folder)
-report_path = f"s3://algblogs-lakehouse-prod/dq-reports/{execution_date or 'unknown'}/daily_batch"
-validator.save_report(report_path)
+    # Persist report (writes a folder)
+    report_path = f"s3://algblogs-lakehouse-prod/dq-reports/{execution_date or 'unknown'}/daily_batch"
+    validator.save_report(report_path)
 
-if not results["passed"]:
-    raise RuntimeError(f"Data quality checks failed: {results['failures']}")
+    ctx.set_dq_results(bool(results.get("passed")), report_path)
 
-print("DQ_OK")
+    if not results["passed"]:
+        raise RuntimeError(f"Data quality checks failed: {results['failures']}")
+
+    print("DQ_OK")

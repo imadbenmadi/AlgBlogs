@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { adminApi } from "@/lib/api";
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { adminApi } from '@/lib/api';
 
 type ReportItem = {
     post_id: string;
@@ -14,12 +14,11 @@ type ReportItem = {
 
 export default function ModerationPage() {
     const reportsQuery = useQuery({
-        queryKey: ["admin", "moderation", "reports"],
+        queryKey: ['admin', 'moderation', 'reports'],
         queryFn: async () => {
-            const res = await adminApi.get<ReportItem[]>(
-                "/admin/moderation/reports",
-                { params: { limit: 100 } }
-            );
+            const res = await adminApi.get<ReportItem[]>('/admin/moderation/reports', {
+                params: { limit: 100 },
+            });
             return res.data;
         },
         retry: false,
@@ -29,9 +28,7 @@ export default function ModerationPage() {
     const resolveMutation = useMutation({
         mutationFn: async (postId: string) => {
             const res = await adminApi.post(
-                `/admin/moderation/reports/${encodeURIComponent(
-                    postId
-                )}/resolve`
+                `/admin/moderation/reports/${encodeURIComponent(postId)}/resolve`,
             );
             return res.data;
         },
@@ -39,30 +36,19 @@ export default function ModerationPage() {
     });
 
     const setPostStatus = useMutation({
-        mutationFn: async ({
-            postId,
-            status,
-        }: {
-            postId: string;
-            status: string;
-        }) => {
-            const res = await adminApi.patch(
-                `/admin/posts/${encodeURIComponent(postId)}`,
-                {
-                    moderation_status: status,
-                }
-            );
+        mutationFn: async ({ postId, status }: { postId: string; status: string }) => {
+            const res = await adminApi.patch(`/admin/posts/${encodeURIComponent(postId)}`, {
+                moderation_status: status,
+            });
             return res.data;
         },
         onSuccess: () => reportsQuery.refetch(),
     });
 
     return (
-        <div className="p-8 space-y-6">
+        <div className="space-y-6">
             <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                    Moderation
-                </h1>
+                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Moderation</h1>
                 <p className="text-gray-600 dark:text-gray-400 mt-2">
                     Real moderation queue based on report events.
                 </p>
@@ -82,15 +68,11 @@ export default function ModerationPage() {
                 </div>
 
                 {reportsQuery.isLoading ? (
-                    <p className="mt-4 text-gray-600 dark:text-gray-400">
-                        Loading...
-                    </p>
+                    <p className="mt-4 text-gray-600 dark:text-gray-400">Loading...</p>
                 ) : reportsQuery.isError ? (
                     <p className="mt-4 text-red-600">Failed to load reports.</p>
                 ) : (reportsQuery.data || []).length === 0 ? (
-                    <p className="mt-4 text-gray-600 dark:text-gray-400">
-                        No open reports.
-                    </p>
+                    <p className="mt-4 text-gray-600 dark:text-gray-400">No open reports.</p>
                 ) : (
                     <div className="mt-4 overflow-x-auto">
                         <table className="min-w-full text-sm">
@@ -117,16 +99,11 @@ export default function ModerationPage() {
                                                 {r.post_id}
                                             </div>
                                         </td>
-                                        <td className="py-2 pr-4">
-                                            {r.reports.toLocaleString()}
-                                        </td>
-                                        <td className="py-2 pr-4">
-                                            {r.last_reason || "—"}
-                                        </td>
+                                        <td className="py-2 pr-4">{r.reports.toLocaleString()}</td>
+                                        <td className="py-2 pr-4">{r.last_reason || '—'}</td>
                                         <td className="py-2 pr-4">
                                             <span className="rounded-full px-2 py-1 text-xs border border-gray-300 dark:border-gray-600">
-                                                {r.moderation_status ||
-                                                    "active"}
+                                                {r.moderation_status || 'active'}
                                             </span>
                                         </td>
                                         <td className="py-2 pr-4">
@@ -135,7 +112,7 @@ export default function ModerationPage() {
                                                     onClick={() =>
                                                         setPostStatus.mutate({
                                                             postId: r.post_id,
-                                                            status: "hidden",
+                                                            status: 'hidden',
                                                         })
                                                     }
                                                     className="rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1 text-xs hover:bg-gray-50 dark:hover:bg-gray-900/30"
@@ -146,7 +123,7 @@ export default function ModerationPage() {
                                                     onClick={() =>
                                                         setPostStatus.mutate({
                                                             postId: r.post_id,
-                                                            status: "deleted",
+                                                            status: 'deleted',
                                                         })
                                                     }
                                                     className="rounded-lg border border-red-300 dark:border-red-700 px-3 py-1 text-xs text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/20"
@@ -155,9 +132,7 @@ export default function ModerationPage() {
                                                 </button>
                                                 <button
                                                     onClick={() =>
-                                                        resolveMutation.mutate(
-                                                            r.post_id
-                                                        )
+                                                        resolveMutation.mutate(r.post_id)
                                                     }
                                                     className="rounded-lg bg-primary-500 px-3 py-1 text-xs text-white hover:bg-primary-600"
                                                 >

@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { adminApi } from "@/lib/api";
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { adminApi } from '@/lib/api';
 
 type EmotionRow = {
     date: string;
@@ -20,7 +20,7 @@ type EmotionRow = {
 };
 
 export default function EmotionAnalyticsPage() {
-    const [wilayaId, setWilayaId] = useState<string>("");
+    const [wilayaId, setWilayaId] = useState<string>('');
     const params = useMemo(() => {
         const w = wilayaId.trim();
         return {
@@ -30,12 +30,9 @@ export default function EmotionAnalyticsPage() {
     }, [wilayaId]);
 
     const q = useQuery({
-        queryKey: ["admin", "analytics", "emotion", params],
+        queryKey: ['admin', 'analytics', 'emotion', params],
         queryFn: async () => {
-            const res = await adminApi.get<EmotionRow[]>(
-                "/admin/analytics/emotion",
-                { params }
-            );
+            const res = await adminApi.get<EmotionRow[]>('/admin/analytics/emotion', { params });
             return res.data;
         },
         retry: false,
@@ -43,7 +40,7 @@ export default function EmotionAnalyticsPage() {
     });
 
     return (
-        <div className="p-8 space-y-6">
+        <div className="space-y-6">
             <div>
                 <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
                     Emotion Analytics
@@ -77,13 +74,9 @@ export default function EmotionAnalyticsPage() {
                 </div>
 
                 {q.isLoading ? (
-                    <p className="mt-4 text-gray-600 dark:text-gray-400">
-                        Loading...
-                    </p>
+                    <p className="mt-4 text-gray-600 dark:text-gray-400">Loading...</p>
                 ) : q.isError ? (
-                    <p className="mt-4 text-red-600">
-                        Failed to load emotion analytics.
-                    </p>
+                    <p className="mt-4 text-red-600">Failed to load emotion analytics.</p>
                 ) : (
                     <div className="mt-4 overflow-x-auto">
                         <table className="min-w-full text-sm">
@@ -104,17 +97,11 @@ export default function EmotionAnalyticsPage() {
                             <tbody className="text-gray-800 dark:text-gray-200">
                                 {(q.data || []).map((r, idx) => (
                                     <tr
-                                        key={`${r.topic_id}-${
-                                            r.wilaya_id ?? "all"
-                                        }-${idx}`}
+                                        key={`${r.topic_id}-${r.wilaya_id ?? 'all'}-${idx}`}
                                         className="border-b border-gray-200 dark:border-gray-700"
                                     >
-                                        <td className="py-2 pr-4 font-medium">
-                                            {r.topic_id}
-                                        </td>
-                                        <td className="py-2 pr-4">
-                                            {r.wilaya_id ?? "—"}
-                                        </td>
+                                        <td className="py-2 pr-4 font-medium">{r.topic_id}</td>
+                                        <td className="py-2 pr-4">{r.wilaya_id ?? '—'}</td>
                                         <td className="py-2 pr-4">
                                             {Number(r.joy || 0).toFixed(2)}
                                         </td>
@@ -131,18 +118,12 @@ export default function EmotionAnalyticsPage() {
                                             {Number(r.sadness || 0).toFixed(2)}
                                         </td>
                                         <td className="py-2 pr-4">
-                                            {Number(
-                                                r.emotion_volatility || 0
-                                            ).toFixed(3)}
+                                            {Number(r.emotion_volatility || 0).toFixed(3)}
                                         </td>
                                         <td className="py-2 pr-4">
-                                            {r.narrative_shift_flag
-                                                ? "Yes"
-                                                : "No"}
+                                            {r.narrative_shift_flag ? 'Yes' : 'No'}
                                         </td>
-                                        <td className="py-2 pr-4">
-                                            {r.sample_size ?? "—"}
-                                        </td>
+                                        <td className="py-2 pr-4">{r.sample_size ?? '—'}</td>
                                     </tr>
                                 ))}
                             </tbody>

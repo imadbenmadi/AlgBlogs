@@ -51,6 +51,15 @@ from schemas.curated.analytics_marts_schema import (
     fact_moderation_actions_ddl,
 )
 
+
+def _get_widget(name: str, default: str | None = None):
+    try:
+        if dbutils is not None:
+            return dbutils.widgets.get(name)
+    except Exception:
+        pass
+    return default
+
 # COMMAND ----------
 
 execution_date = get_execution_date()
@@ -77,7 +86,15 @@ df_events = read_from_iceberg(
 
 # COMMAND ----------
 
-with PipelineContext("analytics_marts") as ctx:
+run_id = _get_widget("run_id")
+dag_id = _get_widget("dag_id")
+task_id = _get_widget("task_id")
+
+pipeline_name = "analytics_marts"
+if dag_id and task_id:
+    pipeline_name = f"{dag_id}.{task_id}"
+
+with PipelineContext(pipeline_name, run_id=run_id) as ctx:
     rows_in = df_events.count()
 
     impressions = df_events.filter(col("event_name") == lit("feed_item_impression")).select(

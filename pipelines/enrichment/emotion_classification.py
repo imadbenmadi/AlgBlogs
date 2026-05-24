@@ -41,6 +41,21 @@ from pipelines.utils import (
 from schemas.enriched.posts_enriched_schema import posts_enriched_ddl
 from schemas.enriched.comments_enriched_schema import comments_enriched_ddl
 
+
+def _get_widget(name: str, default: str | None = None):
+    try:
+        if dbutils is not None:
+            return dbutils.widgets.get(name)
+    except Exception:
+        pass
+    return default
+
+
+run_id = _get_widget("run_id")
+dag_id = _get_widget("dag_id")
+task_id = _get_widget("task_id")
+pipeline_prefix = f"{dag_id}.{task_id}" if dag_id and task_id else None
+
 # COMMAND ----------
 
 execution_date = get_execution_date()
@@ -124,7 +139,7 @@ spark = get_spark_session("Emotion Enrichment")
 spark.sql(posts_enriched_ddl)
 spark.sql(comments_enriched_ddl)
 
-with PipelineContext("emotion_enrichment_posts") as ctx:
+with PipelineContext(f"{pipeline_prefix}.posts" if pipeline_prefix else "emotion_enrichment_posts", run_id=run_id) as ctx:
     
     # Read staged posts
     df_posts = read_from_iceberg(
@@ -173,7 +188,7 @@ with PipelineContext("emotion_enrichment_posts") as ctx:
 
 # COMMAND ----------
 
-with PipelineContext("emotion_enrichment_comments") as ctx:
+with PipelineContext(f"{pipeline_prefix}.comments" if pipeline_prefix else "emotion_enrichment_comments", run_id=run_id) as ctx:
     
     # Read staged comments
     df_comments = read_from_iceberg(

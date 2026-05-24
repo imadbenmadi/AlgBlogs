@@ -24,13 +24,30 @@ def record_pipeline_metadata(run_info: Dict[str, Any]):
     except Exception as e:
         print(f"Warning: could not ensure pipeline_runs table exists: {e}")
     
+    def _normalize_status(value: Any) -> str:
+        if value is None:
+            return "running"
+        s = str(value).strip().lower()
+        if s in {"success", "succeeded", "ok", "passed", "true", "1"}:
+            return "success"
+        if s in {"failed", "failure", "error", "false", "0"}:
+            return "failed"
+        if s in {"running", "in_progress", "in-progress", "started"}:
+            return "running"
+        # Backwards compatibility for prior DAGs
+        if s == "success":
+            return "success"
+        if s == "failed":
+            return "failed"
+        return s
+
     # Create metadata record
     metadata = {
         "run_id": run_info.get("run_id", str(uuid.uuid4())),
         "pipeline_name": run_info.get("pipeline_name", "unknown"),
         "start_time": run_info.get("start_time", datetime.now()),
         "end_time": run_info.get("end_time"),
-        "status": run_info.get("status", "running"),
+        "status": _normalize_status(run_info.get("status", "running")),
         "rows_in": run_info.get("rows_in"),
         "rows_out": run_info.get("rows_out"),
         "dq_passed": run_info.get("dq_passed"),
@@ -66,13 +83,13 @@ class PipelineContext:
     Context manager for pipeline execution with automatic metadata recording
     """
     
-    def __init__(self, pipeline_name: str):
+    def __init__(self, pipeline_name: str, run_id: str | None = None):
         self.pipeline_name = pipeline_name
-        self.run_id = str(uuid.uuid4())
+        self.run_id = run_id or str(uuid.uuid4())
         self.start_time = None
         self.end_time = None
-        self.rows_in = 0
-        self.rows_out = 0
+        self.rows_in = None
+        self.rows_out = None
         self.dq_passed = None
         self.dq_report_path = None
         self.error_message = None

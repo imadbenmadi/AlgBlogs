@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import { useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { adminApi } from "@/lib/api";
-import { RichTextEditor } from "@/components/editor/RichTextEditor";
-import { ReadMode } from "@/components/reader/ReadMode";
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { adminApi } from '@/lib/api';
+import { RichTextEditor } from '@/components/editor/RichTextEditor';
+import { ReadMode } from '@/components/reader/ReadMode';
 
 type AdminPost = {
     post_id: string;
@@ -18,21 +18,21 @@ type AdminPost = {
 };
 
 export default function PostsPage() {
-    const [q, setQ] = useState("");
+    const [q, setQ] = useState('');
     const [selected, setSelected] = useState<AdminPost | null>(null);
     const [locked, setLocked] = useState<boolean>(false);
     const [form, setForm] = useState({
-        title: "",
-        body: "",
-        topic_id: "",
-        language: "en",
-        moderation_status: "active",
+        title: '',
+        body: '',
+        topic_id: '',
+        language: 'en',
+        moderation_status: 'active',
     });
 
     const postsQuery = useQuery({
-        queryKey: ["admin", "posts", q],
+        queryKey: ['admin', 'posts', q],
         queryFn: async () => {
-            const res = await adminApi.get<AdminPost[]>("/admin/posts", {
+            const res = await adminApi.get<AdminPost[]>('/admin/posts', {
                 params: { q: q.trim() || undefined, page: 1, page_size: 50 },
             });
             return res.data;
@@ -55,17 +55,14 @@ export default function PostsPage() {
                 language: form.language || undefined,
                 moderation_status: form.moderation_status || undefined,
             };
-            const res = await adminApi.patch(
-                `/admin/posts/${selected.post_id}`,
-                body
-            );
+            const res = await adminApi.patch(`/admin/posts/${selected.post_id}`, body);
             return res.data as any;
         },
         onSuccess: async () => {
             postsQuery.refetch();
             if (selected) {
                 const refreshed = (postsQuery.data || []).find(
-                    (p) => p.post_id === selected.post_id
+                    (p) => p.post_id === selected.post_id,
                 );
                 if (refreshed) setSelected(refreshed);
             }
@@ -75,12 +72,9 @@ export default function PostsPage() {
     const quickAction = useMutation({
         mutationFn: async (status: string) => {
             if (!selected) return;
-            const res = await adminApi.patch(
-                `/admin/posts/${selected.post_id}`,
-                {
-                    moderation_status: status,
-                }
-            );
+            const res = await adminApi.patch(`/admin/posts/${selected.post_id}`, {
+                moderation_status: status,
+            });
             return res.data;
         },
         onSuccess: () => {
@@ -91,10 +85,9 @@ export default function PostsPage() {
     const lockMutation = useMutation({
         mutationFn: async (nextLocked: boolean) => {
             if (!selected) return;
-            const res = await adminApi.post(
-                `/admin/posts/${selected.post_id}/lock`,
-                { locked: nextLocked }
-            );
+            const res = await adminApi.post(`/admin/posts/${selected.post_id}/lock`, {
+                locked: nextLocked,
+            });
             return res.data as any;
         },
         onSuccess: (_res, nextLocked) => {
@@ -105,11 +98,9 @@ export default function PostsPage() {
     const tableRows = useMemo(() => postsQuery.data || [], [postsQuery.data]);
 
     return (
-        <div className="p-8 space-y-6">
+        <div className="space-y-6">
             <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                    Posts
-                </h1>
+                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Posts</h1>
                 <p className="text-gray-600 dark:text-gray-400 mt-2">
                     Review and moderate posts from the lakehouse feed.
                 </p>
@@ -147,13 +138,9 @@ export default function PostsPage() {
                     </div>
 
                     {postsQuery.isLoading ? (
-                        <p className="mt-4 text-gray-600 dark:text-gray-400">
-                            Loading...
-                        </p>
+                        <p className="mt-4 text-gray-600 dark:text-gray-400">Loading...</p>
                     ) : postsQuery.isError ? (
-                        <p className="mt-4 text-red-600">
-                            Failed to load posts.
-                        </p>
+                        <p className="mt-4 text-red-600">Failed to load posts.</p>
                     ) : (
                         <div className="mt-4 overflow-x-auto">
                             <table className="min-w-full text-sm">
@@ -172,54 +159,37 @@ export default function PostsPage() {
                                             key={p.post_id}
                                             className={`border-b border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-900/30 ${
                                                 selected?.post_id === p.post_id
-                                                    ? "bg-primary-50 dark:bg-primary-900/20"
-                                                    : ""
+                                                    ? 'bg-primary-50 dark:bg-primary-900/20'
+                                                    : ''
                                             }`}
                                             onClick={async () => {
                                                 setSelected(p);
-                                                const details =
-                                                    await loadPostDetails(
-                                                        p.post_id
-                                                    );
+                                                const details = await loadPostDetails(p.post_id);
                                                 setLocked(!!details?.is_locked);
                                                 setForm({
-                                                    title:
-                                                        details.title ||
-                                                        p.title,
-                                                    body: details.body || "",
-                                                    topic_id:
-                                                        details.topic_id ||
-                                                        p.topic_id,
-                                                    language:
-                                                        details.language ||
-                                                        p.language,
+                                                    title: details.title || p.title,
+                                                    body: details.body || '',
+                                                    topic_id: details.topic_id || p.topic_id,
+                                                    language: details.language || p.language,
                                                     moderation_status:
-                                                        p.moderation_status ||
-                                                        "active",
+                                                        p.moderation_status || 'active',
                                                 });
                                             }}
                                         >
                                             <td className="py-2 pr-4 font-medium max-w-[420px] truncate">
                                                 {p.title}
                                             </td>
-                                            <td className="py-2 pr-4">
-                                                {p.topic_id}
-                                            </td>
-                                            <td className="py-2 pr-4">
-                                                {p.language}
-                                            </td>
+                                            <td className="py-2 pr-4">{p.topic_id}</td>
+                                            <td className="py-2 pr-4">{p.language}</td>
                                             <td className="py-2 pr-4">
                                                 <span className="rounded-full px-2 py-1 text-xs border border-gray-300 dark:border-gray-600">
-                                                    {p.moderation_status ||
-                                                        "active"}
+                                                    {p.moderation_status || 'active'}
                                                 </span>
                                             </td>
                                             <td className="py-2 pr-4 whitespace-nowrap">
                                                 {p.created_at
-                                                    ? new Date(
-                                                          p.created_at
-                                                      ).toLocaleString()
-                                                    : "—"}
+                                                    ? new Date(p.created_at).toLocaleString()
+                                                    : '—'}
                                             </td>
                                         </tr>
                                     ))}
@@ -246,43 +216,37 @@ export default function PostsPage() {
                                             Thread Lock
                                         </div>
                                         <div className="text-xs text-gray-600 dark:text-gray-400">
-                                            {locked
-                                                ? "Locked (no new comments)"
-                                                : "Open"}
+                                            {locked ? 'Locked (no new comments)' : 'Open'}
                                         </div>
                                     </div>
                                     <button
-                                        onClick={() =>
-                                            lockMutation.mutate(!locked)
-                                        }
+                                        onClick={() => lockMutation.mutate(!locked)}
                                         className={`rounded-lg px-3 py-2 text-xs font-medium transition ${
                                             locked
-                                                ? "bg-primary-500 text-white hover:bg-primary-600"
-                                                : "border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-900/30"
+                                                ? 'bg-primary-500 text-white hover:bg-primary-600'
+                                                : 'border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-900/30'
                                         }`}
                                     >
-                                        {locked ? "Unlock" : "Lock"}
+                                        {locked ? 'Unlock' : 'Lock'}
                                     </button>
                                 </div>
                             </div>
 
                             <div className="flex gap-2">
                                 <button
-                                    onClick={() => quickAction.mutate("active")}
+                                    onClick={() => quickAction.mutate('active')}
                                     className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-900/30"
                                 >
                                     Unhide
                                 </button>
                                 <button
-                                    onClick={() => quickAction.mutate("hidden")}
+                                    onClick={() => quickAction.mutate('hidden')}
                                     className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-900/30"
                                 >
                                     Hide
                                 </button>
                                 <button
-                                    onClick={() =>
-                                        quickAction.mutate("deleted")
-                                    }
+                                    onClick={() => quickAction.mutate('deleted')}
                                     className="flex-1 rounded-lg border border-red-300 dark:border-red-700 px-3 py-2 text-sm text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/20"
                                 >
                                     Delete
@@ -377,9 +341,7 @@ export default function PostsPage() {
                                 disabled={updateMutation.isPending}
                                 className="w-full rounded-lg bg-primary-500 px-4 py-2 text-white font-medium hover:bg-primary-600 transition disabled:opacity-60"
                             >
-                                {updateMutation.isPending
-                                    ? "Saving..."
-                                    : "Save Changes"}
+                                {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
                             </button>
 
                             <div className="pt-2">

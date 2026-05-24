@@ -42,6 +42,15 @@ from pipelines.utils import (
 
 from schemas.curated.topic_trends_daily_schema import topic_trends_daily_ddl
 
+
+def _get_widget(name: str, default: str | None = None):
+    try:
+        if dbutils is not None:
+            return dbutils.widgets.get(name)
+    except Exception:
+        pass
+    return default
+
 # COMMAND ----------
 
 execution_date = get_execution_date()
@@ -253,7 +262,15 @@ print(f"Organic trends: {df_organic_trends_final.count()}")
 
 from pyspark.sql.functions import explode
 
-with PipelineContext("curated_trends") as ctx:
+run_id = _get_widget("run_id")
+dag_id = _get_widget("dag_id")
+task_id = _get_widget("task_id")
+
+pipeline_name = "curated_trends"
+if dag_id and task_id:
+    pipeline_name = f"{dag_id}.{task_id}"
+
+with PipelineContext(pipeline_name, run_id=run_id) as ctx:
     
     # Combine event and organic trends
     df_all_trends = df_event_trends_with_eng.select(

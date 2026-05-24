@@ -7,6 +7,8 @@ from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.providers.databricks.operators.databricks import DatabricksSubmitRunOperator
 from airflow.operators.python import PythonOperator
+from airflow.utils.trigger_rule import TriggerRule
+from airflow.utils.state import State
 
 
 def _default_notebook_base_path() -> str:
@@ -20,6 +22,9 @@ def _default_notebook_base_path() -> str:
 
 
 NOTEBOOK_BASE_PATH = _default_notebook_base_path().rstrip('/')
+
+
+ENVIRONMENT = os.getenv("ALGBLOGS_ENV", "prod")
 
 
 def _serverless_submit_payload(*, run_name: str, task_key: str, notebook_path: str, base_parameters: dict) -> dict:
@@ -93,6 +98,18 @@ validate_params = PythonOperator(
     dag=dag,
 )
 
+
+backfill_notebook_params = {
+    'start_date': "{{ dag_run.conf.get('start_date') }}",
+    'end_date': "{{ dag_run.conf.get('end_date') }}",
+    'mode': 'backfill',
+    'notebook_base_path': NOTEBOOK_BASE_PATH,
+    'environment': ENVIRONMENT,
+    'dag_id': '{{ dag.dag_id }}',
+    'run_id': '{{ run_id }}',
+    'task_id': '{{ task.task_id }}',
+}
+
 # Backfill tasks
 backfill_raw_to_staged = DatabricksSubmitRunOperator(
     task_id='backfill_raw_to_staged',
@@ -101,12 +118,7 @@ backfill_raw_to_staged = DatabricksSubmitRunOperator(
         run_name='algblogs-backfill-raw-to-staged',
         task_key='backfill_raw_to_staged',
         notebook_path=f"{NOTEBOOK_BASE_PATH}/pipelines/raw_to_staged/main",
-        base_parameters={
-            'start_date': "{{ dag_run.conf.get('start_date') }}",
-            'end_date': "{{ dag_run.conf.get('end_date') }}",
-            'mode': 'backfill',
-            'notebook_base_path': NOTEBOOK_BASE_PATH,
-        },
+        base_parameters=backfill_notebook_params,
     ),
     dag=dag,
 )
@@ -118,12 +130,7 @@ backfill_enrichment = DatabricksSubmitRunOperator(
         run_name='algblogs-backfill-enrichment',
         task_key='backfill_enrichment',
         notebook_path=f"{NOTEBOOK_BASE_PATH}/pipelines/enrichment/main",
-        base_parameters={
-            'start_date': "{{ dag_run.conf.get('start_date') }}",
-            'end_date': "{{ dag_run.conf.get('end_date') }}",
-            'mode': 'backfill',
-            'notebook_base_path': NOTEBOOK_BASE_PATH,
-        },
+        base_parameters=backfill_notebook_params,
     ),
     dag=dag,
 )
@@ -135,15 +142,51 @@ backfill_curated = DatabricksSubmitRunOperator(
         run_name='algblogs-backfill-curated',
         task_key='backfill_curated',
         notebook_path=f"{NOTEBOOK_BASE_PATH}/pipelines/curated/backfill_all",
+        base_parameters=backfill_notebook_params,
+    ),
+    dag=dag,
+)
+
+
+def compute_final_status(**context):
+    dag_run = context.get("dag_run")
+    if dag_run is None:
+        return {"status": "failed", "failed_tasks": ["missing_dag_run"]}
+
+    skip_task_ids = {"compute_final_status", "record_pipeline_metadata"}
+    tis = [ti for ti in dag_run.get_task_instances() if ti.task_id not in skip_task_ids]
+    failed = [ti for ti in tis if ti.state in {State.FAILED, State.UPSTREAM_FAILED}]
+    return {
+        "status": "failed" if failed else "success",
+        "failed_tasks": [ti.task_id for ti in failed][:50],
+    }
+
+
+compute_status = PythonOperator(
+    task_id="compute_final_status",
+    python_callable=compute_final_status,
+    trigger_rule=TriggerRule.ALL_DONE,
+    dag=dag,
+)
+
+
+record_metadata = DatabricksSubmitRunOperator(
+    task_id='record_pipeline_metadata',
+    databricks_conn_id='databricks_default',
+    json=_serverless_submit_payload(
+        run_name='algblogs-record-backfill-metadata',
+        task_key='record_pipeline_metadata',
+        notebook_path=f"{NOTEBOOK_BASE_PATH}/pipelines/metadata/main",
         base_parameters={
-            'start_date': "{{ dag_run.conf.get('start_date') }}",
-            'end_date': "{{ dag_run.conf.get('end_date') }}",
-            'mode': 'backfill',
-            'notebook_base_path': NOTEBOOK_BASE_PATH,
+            **backfill_notebook_params,
+            'status': "{{ ti.xcom_pull(task_ids='compute_final_status')['status'] }}",
         },
     ),
+    trigger_rule=TriggerRule.ALL_DONE,
     dag=dag,
 )
 
 # Dependencies
 validate_params >> backfill_raw_to_staged >> backfill_enrichment >> backfill_curated
+
+[validate_params, backfill_raw_to_staged, backfill_enrichment, backfill_curated] >> compute_status >> record_metadata

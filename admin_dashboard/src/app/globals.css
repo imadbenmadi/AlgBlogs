@@ -20,3 +20,82 @@ body {
     color: rgb(var(--foreground-rgb));
     background: rgb(var(--background-start-rgb));
 }
+
+@layer base {
+    html {
+        height: 100%;
+    }
+
+    body {
+        min-height: 100%;
+        @apply bg-gray-50 dark:bg-gray-900 antialiased;
+    }
+
+    a,
+    button,
+    input,
+    select,
+    textarea {
+        @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-50 dark:focus-visible:ring-offset-gray-900;
+    }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(var(--foreground-rgb), 0.06);
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(var(--foreground-rgb), 0.25);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(var(--foreground-rgb), 0.35);
+}
+
+@layer components {
+    .card {
+        @apply bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm;
+    }
+
+    .card-pad {
+        @apply p-6;
+    }
+
+    .label {
+        @apply block text-sm font-medium text-gray-700 dark:text-gray-300;
+    }
+
+    .input {
+        @apply mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-gray-900 dark:text-white shadow-sm;
+    }
+
+    .select {
+        @apply mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-gray-900 dark:text-white shadow-sm;
+    }
+
+    .error-text {
+        @apply mt-1 text-sm text-red-600;
+    }
+
+    .error-box {
+        @apply mt-4 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 p-3 text-sm text-red-700 dark:text-red-300;
+    }
+
+    .btn {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-60 disabled:cursor-not-allowed;
+    }
+
+    .btn-primary {
+        @apply bg-primary-500 text-white hover:bg-primary-600;
+    }
+
+    .btn-outline {
+        @apply border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700;
+    }
+}

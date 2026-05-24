@@ -51,6 +51,15 @@ from pipelines.utils import (
 
 from schemas.curated.community_health_daily_schema import community_health_daily_ddl
 
+
+def _get_widget(name: str, default: str | None = None):
+    try:
+        if dbutils is not None:
+            return dbutils.widgets.get(name)
+    except Exception:
+        pass
+    return default
+
 # COMMAND ----------
 
 execution_date = get_execution_date()
@@ -241,7 +250,15 @@ final_df = metrics.select(
     )
 )
 
-with PipelineContext("curated_community_health") as ctx:
+run_id = _get_widget("run_id")
+dag_id = _get_widget("dag_id")
+task_id = _get_widget("task_id")
+
+pipeline_name = "curated_community_health"
+if dag_id and task_id:
+    pipeline_name = f"{dag_id}.{task_id}"
+
+with PipelineContext(pipeline_name, run_id=run_id) as ctx:
     output_count = final_df.count()
     print(f"Writing {output_count} community health rows")
 

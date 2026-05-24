@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { adminApi } from "@/lib/api";
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { adminApi } from '@/lib/api';
 
 type AdminUser = {
     id: string;
@@ -17,22 +17,22 @@ type AdminUser = {
 };
 
 export default function UsersPage() {
-    const [q, setQ] = useState("");
+    const [q, setQ] = useState('');
     const [selected, setSelected] = useState<AdminUser | null>(null);
     const [form, setForm] = useState({
-        email: "",
-        phone: "",
-        username: "",
+        email: '',
+        phone: '',
+        username: '',
         wilaya_id: 16,
-        password: "",
+        password: '',
     });
 
-    const [banReason, setBanReason] = useState("");
+    const [banReason, setBanReason] = useState('');
 
     const usersQuery = useQuery({
-        queryKey: ["admin", "users", q],
+        queryKey: ['admin', 'users', q],
         queryFn: async () => {
-            const res = await adminApi.get<AdminUser[]>("/admin/users", {
+            const res = await adminApi.get<AdminUser[]>('/admin/users', {
                 params: { q: q.trim() || undefined, limit: 100, offset: 0 },
             });
             return res.data;
@@ -43,31 +43,28 @@ export default function UsersPage() {
     const updateMutation = useMutation({
         mutationFn: async () => {
             if (!selected) {
-                throw new Error("No user selected");
+                throw new Error('No user selected');
             }
             const body: any = {
-                email: form.email === "" ? null : form.email,
-                phone: form.phone === "" ? null : form.phone,
+                email: form.email === '' ? null : form.email,
+                phone: form.phone === '' ? null : form.phone,
                 username: form.username || undefined,
                 wilaya_id: form.wilaya_id || undefined,
             };
             if (form.password) body.password = form.password;
-            const res = await adminApi.patch(
-                `/admin/users/${selected.id}`,
-                body
-            );
+            const res = await adminApi.patch(`/admin/users/${selected.id}`, body);
             return res.data as AdminUser;
         },
         onSuccess: (updated) => {
             setSelected(updated);
             usersQuery.refetch();
-            setForm((f) => ({ ...f, password: "" }));
+            setForm((f) => ({ ...f, password: '' }));
         },
     });
 
     const banMutation = useMutation({
         mutationFn: async () => {
-            if (!selected) throw new Error("No user selected");
+            if (!selected) throw new Error('No user selected');
             const res = await adminApi.post(`/admin/users/${selected.id}/ban`, {
                 reason: banReason || undefined,
             });
@@ -81,10 +78,8 @@ export default function UsersPage() {
 
     const unbanMutation = useMutation({
         mutationFn: async () => {
-            if (!selected) throw new Error("No user selected");
-            const res = await adminApi.post(
-                `/admin/users/${selected.id}/unban`
-            );
+            if (!selected) throw new Error('No user selected');
+            const res = await adminApi.post(`/admin/users/${selected.id}/unban`);
             return res.data as AdminUser;
         },
         onSuccess: (updated) => {
@@ -96,11 +91,9 @@ export default function UsersPage() {
     const tableRows = useMemo(() => usersQuery.data || [], [usersQuery.data]);
 
     return (
-        <div className="p-8 space-y-6">
+        <div className="space-y-6">
             <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                    Users
-                </h1>
+                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Users</h1>
                 <p className="text-gray-600 dark:text-gray-400 mt-2">
                     Manage registered users stored in SQLite (auth database).
                 </p>
@@ -138,13 +131,9 @@ export default function UsersPage() {
                     </div>
 
                     {usersQuery.isLoading ? (
-                        <p className="mt-4 text-gray-600 dark:text-gray-400">
-                            Loading...
-                        </p>
+                        <p className="mt-4 text-gray-600 dark:text-gray-400">Loading...</p>
                     ) : usersQuery.isError ? (
-                        <p className="mt-4 text-red-600">
-                            Failed to load users.
-                        </p>
+                        <p className="mt-4 text-red-600">Failed to load users.</p>
                     ) : (
                         <div className="mt-4 overflow-x-auto">
                             <table className="min-w-full text-sm">
@@ -164,36 +153,25 @@ export default function UsersPage() {
                                             key={u.id}
                                             className={`border-b border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-900/30 ${
                                                 selected?.id === u.id
-                                                    ? "bg-primary-50 dark:bg-primary-900/20"
-                                                    : ""
+                                                    ? 'bg-primary-50 dark:bg-primary-900/20'
+                                                    : ''
                                             }`}
                                             onClick={() => {
                                                 setSelected(u);
                                                 setForm({
-                                                    email: u.email || "",
-                                                    phone: u.phone || "",
-                                                    username: u.username || "",
-                                                    wilaya_id:
-                                                        u.wilaya_id || 16,
-                                                    password: "",
+                                                    email: u.email || '',
+                                                    phone: u.phone || '',
+                                                    username: u.username || '',
+                                                    wilaya_id: u.wilaya_id || 16,
+                                                    password: '',
                                                 });
-                                                setBanReason(
-                                                    u.ban_reason || ""
-                                                );
+                                                setBanReason(u.ban_reason || '');
                                             }}
                                         >
-                                            <td className="py-2 pr-4 font-medium">
-                                                {u.username}
-                                            </td>
-                                            <td className="py-2 pr-4">
-                                                {u.email || "—"}
-                                            </td>
-                                            <td className="py-2 pr-4">
-                                                {u.phone || "—"}
-                                            </td>
-                                            <td className="py-2 pr-4">
-                                                {u.wilaya_id}
-                                            </td>
+                                            <td className="py-2 pr-4 font-medium">{u.username}</td>
+                                            <td className="py-2 pr-4">{u.email || '—'}</td>
+                                            <td className="py-2 pr-4">{u.phone || '—'}</td>
+                                            <td className="py-2 pr-4">{u.wilaya_id}</td>
                                             <td className="py-2 pr-4">
                                                 {u.is_banned ? (
                                                     <span className="text-red-600 dark:text-red-300 font-medium">
@@ -206,9 +184,7 @@ export default function UsersPage() {
                                                 )}
                                             </td>
                                             <td className="py-2 pr-4 whitespace-nowrap">
-                                                {new Date(
-                                                    u.created_at
-                                                ).toLocaleString()}
+                                                {new Date(u.created_at).toLocaleString()}
                                             </td>
                                         </tr>
                                     ))}
@@ -235,13 +211,9 @@ export default function UsersPage() {
                                             Moderation
                                         </div>
                                         <div className="text-xs text-gray-600 dark:text-gray-400">
-                                            Status:{" "}
-                                            {selected.is_banned
-                                                ? "BANNED"
-                                                : "Active"}
+                                            Status: {selected.is_banned ? 'BANNED' : 'Active'}
                                         </div>
-                                        {selected.is_banned &&
-                                        selected.ban_reason ? (
+                                        {selected.is_banned && selected.ban_reason ? (
                                             <div className="mt-1 text-xs text-gray-600 dark:text-gray-400">
                                                 Reason: {selected.ban_reason}
                                             </div>
@@ -251,18 +223,14 @@ export default function UsersPage() {
                                     <div className="flex gap-2">
                                         {selected.is_banned ? (
                                             <button
-                                                onClick={() =>
-                                                    unbanMutation.mutate()
-                                                }
+                                                onClick={() => unbanMutation.mutate()}
                                                 className="rounded-lg bg-primary-500 px-3 py-2 text-xs text-white hover:bg-primary-600"
                                             >
                                                 Unban
                                             </button>
                                         ) : (
                                             <button
-                                                onClick={() =>
-                                                    banMutation.mutate()
-                                                }
+                                                onClick={() => banMutation.mutate()}
                                                 className="rounded-lg border border-red-300 dark:border-red-700 px-3 py-2 text-xs text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/20"
                                             >
                                                 Ban
@@ -278,9 +246,7 @@ export default function UsersPage() {
                                         </label>
                                         <input
                                             value={banReason}
-                                            onChange={(e) =>
-                                                setBanReason(e.target.value)
-                                            }
+                                            onChange={(e) => setBanReason(e.target.value)}
                                             placeholder="Spam, harassment, ..."
                                             className="mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white"
                                         />
@@ -345,8 +311,7 @@ export default function UsersPage() {
                                     onChange={(e) =>
                                         setForm((f) => ({
                                             ...f,
-                                            wilaya_id:
-                                                parseInt(e.target.value) || 1,
+                                            wilaya_id: parseInt(e.target.value) || 1,
                                         }))
                                     }
                                     className="mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white"
@@ -374,9 +339,7 @@ export default function UsersPage() {
                                 disabled={updateMutation.isPending}
                                 className="w-full rounded-lg bg-primary-500 px-4 py-2 text-white font-medium hover:bg-primary-600 transition disabled:opacity-60"
                             >
-                                {updateMutation.isPending
-                                    ? "Saving..."
-                                    : "Save Changes"}
+                                {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
                             </button>
                         </div>
                     )}

@@ -42,7 +42,23 @@ def _get_widget(name: str, default: str | None = None):
 run_id = _get_widget("run_id")
 execution_date = _get_widget("execution_date")
 dag_id = _get_widget("dag_id", "algblogs_daily_batch_pipeline")
-status = _get_widget("status", "SUCCESS")
+status = _get_widget("status", "success")
+dq_passed_raw = _get_widget("dq_passed")
+dq_report_path = _get_widget("dq_report_path")
+
+
+def _parse_bool(value: str | None):
+    if value is None:
+        return None
+    s = str(value).strip().lower()
+    if s in {"true", "1", "yes", "y", "passed", "success"}:
+        return True
+    if s in {"false", "0", "no", "n", "failed", "failure"}:
+        return False
+    return None
+
+
+dq_passed = _parse_bool(dq_passed_raw)
 
 record_pipeline_metadata(
     {
@@ -50,6 +66,8 @@ record_pipeline_metadata(
         "pipeline_name": dag_id,
         "execution_date": execution_date,
         "status": status,
+        "dq_passed": dq_passed,
+        "dq_report_path": dq_report_path,
     }
 )
 

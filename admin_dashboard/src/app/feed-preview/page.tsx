@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { adminApi } from "@/lib/api";
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { adminApi } from '@/lib/api';
 
 type FeedItem = {
     post_id: string;
@@ -42,9 +42,9 @@ type PaginatedResponse<T> = {
 };
 
 export default function FeedPreviewPage() {
-    const [wilayaId, setWilayaId] = useState<string>("");
-    const [topicId, setTopicId] = useState<string>("");
-    const [q, setQ] = useState<string>("");
+    const [wilayaId, setWilayaId] = useState<string>('');
+    const [topicId, setTopicId] = useState<string>('');
+    const [q, setQ] = useState<string>('');
 
     const params = useMemo(() => {
         const w = wilayaId.trim();
@@ -60,12 +60,9 @@ export default function FeedPreviewPage() {
     }, [wilayaId, topicId, q]);
 
     const feedQuery = useQuery({
-        queryKey: ["admin", "feed-preview", params],
+        queryKey: ['admin', 'feed-preview', params],
         queryFn: async () => {
-            const res = await adminApi.get<PaginatedResponse<FeedItem>>(
-                "/feed",
-                { params }
-            );
+            const res = await adminApi.get<PaginatedResponse<FeedItem>>('/feed', { params });
             return res.data;
         },
         retry: false,
@@ -73,14 +70,11 @@ export default function FeedPreviewPage() {
     });
 
     return (
-        <div className="p-8 space-y-6">
+        <div className="space-y-6">
             <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                    Feed Preview
-                </h1>
+                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Feed Preview</h1>
                 <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    View the API-ranked feed (score + reason codes +
-                    safety/emotion metadata).
+                    View the API-ranked feed (score + reason codes + safety/emotion metadata).
                 </p>
             </div>
 
@@ -124,12 +118,12 @@ export default function FeedPreviewPage() {
 
                 <div className="mt-4 flex items-center justify-between text-sm text-gray-600 dark:text-gray-400">
                     <div>
-                        Total: {feedQuery.data?.total ?? "—"}
+                        Total: {feedQuery.data?.total ?? '—'}
                         {feedQuery.data ? (
                             <span>
-                                {" "}
-                                · Showing {feedQuery.data.items.length}{" "}
-                                (page_size {feedQuery.data.page_size})
+                                {' '}
+                                · Showing {feedQuery.data.items.length} (page_size{' '}
+                                {feedQuery.data.page_size})
                             </span>
                         ) : null}
                     </div>
@@ -142,13 +136,9 @@ export default function FeedPreviewPage() {
                 </div>
 
                 {feedQuery.isLoading ? (
-                    <p className="mt-4 text-gray-600 dark:text-gray-400">
-                        Loading…
-                    </p>
+                    <p className="mt-4 text-gray-600 dark:text-gray-400">Loading…</p>
                 ) : feedQuery.isError ? (
-                    <p className="mt-4 text-red-600">
-                        Failed to load feed preview.
-                    </p>
+                    <p className="mt-4 text-red-600">Failed to load feed preview.</p>
                 ) : (
                     <div className="mt-4 overflow-x-auto">
                         <table className="min-w-full text-sm">
@@ -171,19 +161,13 @@ export default function FeedPreviewPage() {
                                         <td className="py-2 pr-4 font-medium max-w-[520px] truncate">
                                             {p.title}
                                         </td>
+                                        <td className="py-2 pr-4">{p.topic_id}</td>
+                                        <td className="py-2 pr-4">{p.wilaya_id}</td>
                                         <td className="py-2 pr-4">
-                                            {p.topic_id}
+                                            {Number(p.feed_score || 0).toFixed(3)}
                                         </td>
                                         <td className="py-2 pr-4">
-                                            {p.wilaya_id}
-                                        </td>
-                                        <td className="py-2 pr-4">
-                                            {Number(p.feed_score || 0).toFixed(
-                                                3
-                                            )}
-                                        </td>
-                                        <td className="py-2 pr-4">
-                                            {p.moderation_decision || "—"}
+                                            {p.moderation_decision || '—'}
                                             {p.is_sensitive ? (
                                                 <span className="ml-2 text-xs text-yellow-700 dark:text-yellow-300">
                                                     sensitive
@@ -196,7 +180,7 @@ export default function FeedPreviewPage() {
                                             ) : null}
                                         </td>
                                         <td className="py-2 pr-4 max-w-[520px] truncate text-gray-600 dark:text-gray-400">
-                                            {(p.reason_codes || []).join(", ")}
+                                            {(p.reason_codes || []).join(', ')}
                                         </td>
                                     </tr>
                                 ))}

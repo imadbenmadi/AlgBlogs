@@ -930,14 +930,20 @@ def _write_raw_jsonl(dataset: str, record: Dict[str, Any]) -> str:
     storage_key = f"raw/{dataset}/api_{timestamp}_{uuid.uuid4().hex[:10]}.jsonl"
     json_data = json.dumps(record, ensure_ascii=False) + "\n"
 
-    if s3_client is not None:
-        s3_client.put_object(
-            Bucket=S3_BUCKET,
-            Key=storage_key,
-            Body=json_data.encode("utf-8"),
-            ContentType="application/json",
-        )
-        return f"s3://{S3_BUCKET}/{storage_key}"
+    if s3_client is not None and S3_BUCKET:
+        try:
+            s3_client.put_object(
+                Bucket=S3_BUCKET,
+                Key=storage_key,
+                Body=json_data.encode("utf-8"),
+                ContentType="application/json",
+            )
+            return f"s3://{S3_BUCKET}/{storage_key}"
+        except Exception:
+            # In local dev, allow pipelines to proceed without AWS credentials.
+            # In prod, fail hard so ingestion isn't silently lost.
+            if IS_PROD_ENV:
+                raise
 
     repo_root = Path(__file__).resolve().parent.parent
     local_root = Path(os.getenv("LOCAL_SEED_DIR", str(repo_root / "local_seed")))
@@ -1384,9 +1390,21 @@ def _read_recent_raw_jsonl_s3(dataset: str, *, max_files: int = 200, max_records
 
 
 def _read_recent_raw_jsonl(dataset: str, *, max_files: int = 200, max_records: int = 2000) -> List[Dict[str, Any]]:
-    # Prefer the same storage backend used for writes.
-    if s3_client is not None:
-        return _read_recent_raw_jsonl_s3(dataset, max_files=max_files, max_records=max_records)
+    # In local dev we often write to local_seed even when AWS env vars exist (e.g. invalid/demo keys).
+    # Prefer local_seed when it has data so UX reflects freshly written records immediately.
+    if not IS_PROD_ENV:
+        local = _read_recent_raw_jsonl_local(dataset, max_files=max_files, max_records=max_records)
+        if local:
+            return local
+        if s3_client is not None and S3_BUCKET:
+            return _read_recent_raw_jsonl_s3(dataset, max_files=max_files, max_records=max_records)
+        return local
+
+    # Production: prefer S3, but keep local_seed as a last-resort fallback.
+    if s3_client is not None and S3_BUCKET:
+        s3 = _read_recent_raw_jsonl_s3(dataset, max_files=max_files, max_records=max_records)
+        if s3:
+            return s3
     return _read_recent_raw_jsonl_local(dataset, max_files=max_files, max_records=max_records)
 
 
@@ -2797,7 +2815,9 @@ async def seed_data(config: SeedConfig, _: str = Depends(_get_current_admin_emai
     Data is written to S3 in CSV/JSON format for pipeline ingestion
     """
 
-    use_s3 = s3_client is not None
+    env_name = (os.getenv("ALGBLOGS_ENV") or "dev").strip().lower()
+    is_production = env_name in {"production", "prod"}
+    use_s3 = (s3_client is not None) and bool(S3_BUCKET)
     
     generated_users = []
     generated_posts = []
@@ -2898,6 +2918,11 @@ async def seed_data(config: SeedConfig, _: str = Depends(_get_current_admin_emai
         ("engagement_events", generated_events),
     ]
     
+    repo_root = Path(__file__).resolve().parent.parent
+    local_root = Path(os.getenv("LOCAL_SEED_DIR", str(repo_root / "local_seed")))
+    wrote_any_to_s3 = False
+    wrote_any_to_local = False
+
     for name, data in datasets:
         if not data:
             continue
@@ -2916,21 +2941,37 @@ async def seed_data(config: SeedConfig, _: str = Depends(_get_current_admin_emai
                     ContentType="application/json",
                 )
                 s3_paths.append(f"s3://{S3_BUCKET}/{storage_key}")
+                wrote_any_to_s3 = True
             except Exception as e:
-                raise HTTPException(status_code=500, detail=f"S3 upload error for {name}: {e}")
+                if is_production:
+                    raise HTTPException(status_code=500, detail=f"S3 upload error for {name}: {e}")
+
+                # Local dev fallback: write to disk if AWS credentials are not configured.
+                local_path = local_root / storage_key
+                local_path.parent.mkdir(parents=True, exist_ok=True)
+                local_path.write_text(json_data, encoding="utf-8")
+                s3_paths.append(str(local_path))
+                wrote_any_to_local = True
         else:
-            repo_root = Path(__file__).resolve().parent.parent
-            local_root = Path(os.getenv("LOCAL_SEED_DIR", str(repo_root / "local_seed")))
             local_path = local_root / storage_key
             local_path.parent.mkdir(parents=True, exist_ok=True)
             local_path.write_text(json_data, encoding="utf-8")
             s3_paths.append(str(local_path))
+            wrote_any_to_local = True
     
     return SeedResponse(
         success=True,
         message=(
             f"Successfully generated {config.users} users, {len(generated_posts)} posts, {len(generated_comments)} comments, {len(generated_events)} events. "
-            + ("Written to S3." if use_s3 else "S3 not configured; written to local_seed folder.")
+            + (
+                "Written to S3."
+                if wrote_any_to_s3 and not wrote_any_to_local
+                else "Written to local_seed folder."
+                if wrote_any_to_local and not wrote_any_to_s3
+                else "Written to S3 where possible; fell back to local_seed for some datasets."
+                if wrote_any_to_s3 and wrote_any_to_local
+                else "No outputs written."
+            )
         ),
         stats={
             "users": len(generated_users),
@@ -3742,7 +3783,19 @@ async def get_post(
 ):
     post = DATA_BACKEND.get_post(post_id=post_id)
     if not post:
+        # Overlay: freshly written raw posts (local/S3) so create-post UX works
+        # even before pipelines promote the data into the backend.
+        for r in _read_recent_raw_jsonl("posts", max_files=200, max_records=2000):
+            if str(r.get("post_id") or "") == str(post_id):
+                post = dict(r)
+                break
+
+    if not post:
         raise HTTPException(status_code=404, detail="Post not found")
+
+    # Ensure the shape expected by downstream logic.
+    if post.get("metrics") is None:
+        post["metrics"] = {"views": 0, "upvotes": 0, "comments": 0}
 
     override = _get_post_override(post_id)
     status = str((override or {}).get("status") or "active").lower()

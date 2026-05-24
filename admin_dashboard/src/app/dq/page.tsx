@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { adminApi } from "@/lib/api";
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { adminApi } from '@/lib/api';
 
 type DQRunItem = {
     key: string;
@@ -13,18 +13,16 @@ type DQRunItem = {
 };
 
 function guessDataset(key: string): string | null {
-    const m = key.match(
-        /(?:^|\/)([a-zA-Z0-9_-]+?)(?:\/|_)(?:\d{4}-\d{2}-\d{2}|\d{8})/
-    );
+    const m = key.match(/(?:^|\/)([a-zA-Z0-9_-]+?)(?:\/|_)(?:\d{4}-\d{2}-\d{2}|\d{8})/);
     if (m?.[1]) return m[1];
     return null;
 }
 
 export default function DataQualityPage() {
     const dqQuery = useQuery({
-        queryKey: ["admin", "dq", "runs"],
+        queryKey: ['admin', 'dq', 'runs'],
         queryFn: async () => {
-            const res = await adminApi.get<DQRunItem[]>("/admin/dq/runs", {
+            const res = await adminApi.get<DQRunItem[]>('/admin/dq/runs', {
                 params: { limit: 200 },
             });
             return res.data;
@@ -35,11 +33,9 @@ export default function DataQualityPage() {
     const rows = useMemo(() => dqQuery.data || [], [dqQuery.data]);
 
     return (
-        <div className="p-8 space-y-6">
+        <div className="space-y-6">
             <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                    Data Quality
-                </h1>
+                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Data Quality</h1>
                 <p className="text-gray-600 dark:text-gray-400 mt-2">
                     Latest DQ report artifacts (S3 or local fallback).
                 </p>
@@ -59,15 +55,11 @@ export default function DataQualityPage() {
                 </div>
 
                 {dqQuery.isLoading ? (
-                    <p className="mt-4 text-gray-600 dark:text-gray-400">
-                        Loading...
-                    </p>
+                    <p className="mt-4 text-gray-600 dark:text-gray-400">Loading...</p>
                 ) : dqQuery.isError ? (
                     <p className="mt-4 text-red-600">Failed to load DQ runs.</p>
                 ) : rows.length === 0 ? (
-                    <p className="mt-4 text-gray-600 dark:text-gray-400">
-                        No DQ reports found.
-                    </p>
+                    <p className="mt-4 text-gray-600 dark:text-gray-400">No DQ reports found.</p>
                 ) : (
                     <div className="mt-4 overflow-x-auto">
                         <table className="min-w-full text-sm">
@@ -82,14 +74,9 @@ export default function DataQualityPage() {
                             </thead>
                             <tbody className="text-gray-800 dark:text-gray-200">
                                 {rows.map((r) => {
-                                    const dataset =
-                                        r.dataset || guessDataset(r.key) || "—";
+                                    const dataset = r.dataset || guessDataset(r.key) || '—';
                                     const status =
-                                        r.passed == null
-                                            ? "unknown"
-                                            : r.passed
-                                            ? "pass"
-                                            : "fail";
+                                        r.passed == null ? 'unknown' : r.passed ? 'pass' : 'fail';
 
                                     return (
                                         <tr
@@ -97,11 +84,11 @@ export default function DataQualityPage() {
                                             className="border-b border-gray-200 dark:border-gray-700"
                                         >
                                             <td className="py-2 pr-4">
-                                                {status === "pass" ? (
+                                                {status === 'pass' ? (
                                                     <span className="text-green-700 dark:text-green-300 font-medium">
                                                         PASS
                                                     </span>
-                                                ) : status === "fail" ? (
+                                                ) : status === 'fail' ? (
                                                     <span className="text-red-700 dark:text-red-300 font-medium">
                                                         FAIL
                                                     </span>
@@ -111,19 +98,13 @@ export default function DataQualityPage() {
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="py-2 pr-4">
-                                                {dataset}
-                                            </td>
+                                            <td className="py-2 pr-4">{dataset}</td>
                                             <td className="py-2 pr-4 whitespace-nowrap">
                                                 {r.run_time
-                                                    ? new Date(
-                                                          r.run_time
-                                                      ).toLocaleString()
-                                                    : "—"}
+                                                    ? new Date(r.run_time).toLocaleString()
+                                                    : '—'}
                                             </td>
-                                            <td className="py-2 pr-4 font-mono text-xs">
-                                                {r.key}
-                                            </td>
+                                            <td className="py-2 pr-4 font-mono text-xs">{r.key}</td>
                                             <td className="py-2 pr-4">
                                                 {r.report_uri ? (
                                                     <a
@@ -135,7 +116,7 @@ export default function DataQualityPage() {
                                                         Open
                                                     </a>
                                                 ) : (
-                                                    "—"
+                                                    '—'
                                                 )}
                                             </td>
                                         </tr>

@@ -1398,8 +1398,110 @@ class LocalSeedBackend(DataBackend):
         return []
 
 
+class FailoverBackend(DataBackend):
+    """Delegates to a primary backend, falling back to another on errors.
+
+    This is meant for local/dev usage where cloud credentials may be present but
+    invalid (e.g. demo tokens). In production you should prefer explicit failure.
+    """
+
+    def __init__(self, primary: DataBackend, fallback: DataBackend):
+        self._primary = primary
+        self._fallback = fallback
+
+    def _call(self, method: str, *args, **kwargs):
+        fn = getattr(self._primary, method)
+        try:
+            return fn(*args, **kwargs)
+        except Exception:
+            return getattr(self._fallback, method)(*args, **kwargs)
+
+    def get_feed(
+        self,
+        *,
+        page: int,
+        page_size: int,
+        wilaya_id: Optional[int] = None,
+        topic_id: Optional[str] = None,
+        user_id: Optional[str] = None,
+        q: Optional[str] = None,
+        for_date: Optional[str] = None,
+    ) -> Tuple[List[Dict[str, Any]], int]:
+        return self._call(
+            "get_feed",
+            page=page,
+            page_size=page_size,
+            wilaya_id=wilaya_id,
+            topic_id=topic_id,
+            user_id=user_id,
+            q=q,
+            for_date=for_date,
+        )
+
+    def get_trends(
+        self,
+        *,
+        wilaya_id: Optional[int] = None,
+        limit: int = 20,
+        for_date: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        return self._call("get_trends", wilaya_id=wilaya_id, limit=limit, for_date=for_date)
+
+    def get_post(self, *, post_id: str) -> Optional[Dict[str, Any]]:
+        return self._call("get_post", post_id=post_id)
+
+    def get_comments(self, *, post_id: str) -> List[Dict[str, Any]]:
+        return self._call("get_comments", post_id=post_id)
+
+    def create_post(self, *, user: Dict[str, Any], payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self._call("create_post", user=user, payload=payload)
+
+    def create_comment(self, *, user: Dict[str, Any], post_id: str, body: str) -> Dict[str, Any]:
+        return self._call("create_comment", user=user, post_id=post_id, body=body)
+
+    def create_engagement_event(
+        self,
+        *,
+        user: Dict[str, Any],
+        post_id: str,
+        event_type: str,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        return self._call(
+            "create_engagement_event",
+            user=user,
+            post_id=post_id,
+            event_type=event_type,
+            metadata=metadata,
+        )
+
+    def get_pipeline_runs(self, *, limit: int = 20) -> List[Dict[str, Any]]:
+        return self._call("get_pipeline_runs", limit=limit)
+
+    def get_emotion_analytics(
+        self,
+        *,
+        for_date: Optional[str] = None,
+        wilaya_id: Optional[int] = None,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        return self._call("get_emotion_analytics", for_date=for_date, wilaya_id=wilaya_id, limit=limit)
+
+    def get_community_health(
+        self,
+        *,
+        for_date: Optional[str] = None,
+        wilaya_id: Optional[int] = None,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        return self._call("get_community_health", for_date=for_date, wilaya_id=wilaya_id, limit=limit)
+
+
 def build_backend() -> DataBackend:
     backend = (os.getenv("ALGBLOGS_DATA_BACKEND") or "").strip().lower()
+
+    env_name = (os.getenv("ALGBLOGS_ENV") or os.getenv("ENV") or "").strip().lower()
+    is_prod_env = env_name in {"prod", "production"}
 
     # Defaults: prefer local_seed when present.
     repo_root = Path(__file__).resolve().parents[1]
@@ -1414,11 +1516,20 @@ def build_backend() -> DataBackend:
                 host = parsed.netloc or parsed.path
         http_path = os.getenv("DATABRICKS_HTTP_PATH") or os.getenv("ALGBLOGS_DATABRICKS_HTTP_PATH")
         token = os.getenv("DATABRICKS_TOKEN") or os.getenv("DATABRICKS_ACCESS_TOKEN") or os.getenv("ALGBLOGS_DATABRICKS_TOKEN")
+        fallback = LocalSeedBackend(local_seed_root)
         if not host or not http_path or not token:
-            raise RuntimeError(
-                "Databricks backend selected but missing DATABRICKS_SERVER_HOSTNAME, DATABRICKS_HTTP_PATH, DATABRICKS_TOKEN"
-            )
-        return DatabricksSqlBackend(DatabricksSqlConfig(server_hostname=host, http_path=http_path, access_token=token))
+            if is_prod_env:
+                raise RuntimeError(
+                    "Databricks backend selected but missing DATABRICKS_SERVER_HOSTNAME, DATABRICKS_HTTP_PATH, DATABRICKS_TOKEN"
+                )
+            return fallback
+
+        primary = DatabricksSqlBackend(
+            DatabricksSqlConfig(server_hostname=host, http_path=http_path, access_token=token)
+        )
+        if not is_prod_env and local_seed_root.exists():
+            return FailoverBackend(primary, fallback)
+        return primary
 
     if backend in {"local_seed", "local", "seed"} or local_seed_root.exists():
         return LocalSeedBackend(local_seed_root)

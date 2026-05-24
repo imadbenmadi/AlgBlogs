@@ -1,8 +1,8 @@
-import { DashboardOverview } from "@/components/dashboard/DashboardOverview";
+import { DashboardOverview } from '@/components/dashboard/DashboardOverview';
 
 export default function Home() {
     return (
-        <div className="p-8">
+        <div>
             <div className="mb-8">
                 <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
                     Dashboard Overview

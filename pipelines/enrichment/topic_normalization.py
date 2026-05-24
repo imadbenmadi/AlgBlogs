@@ -40,6 +40,15 @@ from pipelines.utils import (
 
 from schemas.enriched.posts_enriched_schema import posts_enriched_ddl
 
+
+def _get_widget(name: str, default: str | None = None):
+    try:
+        if dbutils is not None:
+            return dbutils.widgets.get(name)
+    except Exception:
+        pass
+    return default
+
 # COMMAND ----------
 
 execution_date = get_execution_date()
@@ -56,7 +65,15 @@ spark.sql(posts_enriched_ddl)
 
 # COMMAND ----------
 
-with PipelineContext("topic_normalization") as ctx:
+run_id = _get_widget("run_id")
+dag_id = _get_widget("dag_id")
+task_id = _get_widget("task_id")
+
+pipeline_name = "topic_normalization"
+if dag_id and task_id:
+    pipeline_name = f"{dag_id}.{task_id}"
+
+with PipelineContext(pipeline_name, run_id=run_id) as ctx:
     df_posts = read_from_iceberg(
         spark,
         catalog="algblogs_catalog",

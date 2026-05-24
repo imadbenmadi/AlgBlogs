@@ -118,7 +118,24 @@ except Exception as e:
 
 # COMMAND ----------
 
-with PipelineContext("engagement_raw_to_staged") as ctx:
+def _get_widget(name: str, default: str | None = None):
+    try:
+        if dbutils is not None:
+            return dbutils.widgets.get(name)
+    except Exception:
+        pass
+    return default
+
+
+run_id = _get_widget("run_id")
+dag_id = _get_widget("dag_id")
+task_id = _get_widget("task_id")
+
+pipeline_name = "engagement_raw_to_staged"
+if dag_id and task_id:
+    pipeline_name = f"{dag_id}.{task_id}"
+
+with PipelineContext(pipeline_name, run_id=run_id) as ctx:
     window_spec = Window.partitionBy("event_id").orderBy(col("ingestion_timestamp").desc())
     df_dedup = (
         df_raw.withColumn("row_num", row_number().over(window_spec))

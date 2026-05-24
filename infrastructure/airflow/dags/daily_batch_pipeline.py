@@ -1,32 +1,24 @@
-"""
-AlgBlogs Daily Batch Pipeline DAG
-Orchestrates the complete data pipeline from raw to curated
+"""AlgBlogs Daily Batch Pipeline DAG.
 
+Orchestrates the medallion flow (raw -> staged -> enriched -> curated) on Databricks,
+with Airflow providing scheduling, retries, and dependency management.
 
-
-
-used Spark and run it on Databricks.
-
-So the correct answer is:
-
-- Processing engine: Apache Spark (PySpark) — that’s the code doing the transforms (cleansing, joins, scoring, aggregations).
-- Execution platform: Databricks — it provides the Spark cluster/runtime and runs the notebooks/jobs.
-
-
-- “We process data with PySpark. Databricks is the managed platform where that Spark code runs, scheduled by Airflow.”
-
-- Airflow submits Databricks notebook runs: daily_batch_pipeline.py
-- The actual Spark pipelines are in PySpark notebooks/scripts: pipelines (e.g., moderation.py)
-
-
-
-
+Stages:
+- Raw -> Staged (cleaning + normalization)
+- Enrichment (ML/NLP)
+- Curated products (trends, emotion, moderation flags, community health, analytics marts)
+- Feed candidates generation
+- Data quality gate
+- Final metadata recording (success/failed + dq report path)
 """
 import os
 from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.providers.databricks.operators.databricks import DatabricksSubmitRunOperator
 from airflow.utils.task_group import TaskGroup
+from airflow.operators.python import PythonOperator
+from airflow.utils.trigger_rule import TriggerRule
+from airflow.utils.state import State
 
 
 def _default_notebook_base_path() -> str:
@@ -40,6 +32,10 @@ def _default_notebook_base_path() -> str:
 
 
 NOTEBOOK_BASE_PATH = _default_notebook_base_path().rstrip('/')
+
+
+ENVIRONMENT = os.getenv("ALGBLOGS_ENV", "prod")
+SCHEDULE_INTERVAL = os.getenv("ALGBLOGS_DAILY_SCHEDULE_CRON", "0 2 * * *")
 
 
 def _serverless_submit_payload(*, run_name: str, task_key: str, notebook_path: str, base_parameters: dict) -> dict:
@@ -78,7 +74,7 @@ dag = DAG(
     'algblogs_daily_batch_pipeline',
     default_args=default_args,
     description='AlgBlogs daily batch data pipeline',
-    schedule_interval='*/10 * * * *',  # every 10 minutes
+    schedule_interval=SCHEDULE_INTERVAL,
     start_date=datetime(2024, 1, 1),
     catchup=False,
     # With a 10-minute schedule, avoid overlapping/backlog.
@@ -90,8 +86,12 @@ dag = DAG(
 notebook_params = {
     'execution_date': '{{ ds }}',
     'execution_ts': '{{ ts }}',
-    'environment': 'prod',
+    'environment': ENVIRONMENT,
+    'mode': 'daily',
     'notebook_base_path': NOTEBOOK_BASE_PATH,
+    'dag_id': '{{ dag.dag_id }}',
+    'run_id': '{{ run_id }}',
+    'task_id': '{{ task.task_id }}',
 }
 
 # Task 1: Raw to Staged
@@ -167,6 +167,17 @@ with TaskGroup('curated_products', dag=dag) as curated_products:
         ),
     )
 
+    analytics_marts = DatabricksSubmitRunOperator(
+        task_id='analytics_marts',
+        databricks_conn_id='databricks_default',
+        json=_serverless_submit_payload(
+            run_name='algblogs-analytics-marts',
+            task_key='analytics_marts',
+            notebook_path=f"{NOTEBOOK_BASE_PATH}/pipelines/curated/analytics_marts",
+            base_parameters=notebook_params,
+        ),
+    )
+
 # Task: Feed Generation (depends on trends and emotion)
 curated_feed = DatabricksSubmitRunOperator(
     task_id='curated_feed',
@@ -188,16 +199,57 @@ data_quality_check = DatabricksSubmitRunOperator(
         run_name='algblogs-data-quality',
         task_key='data_quality_validation',
         notebook_path=f"{NOTEBOOK_BASE_PATH}/pipelines/data_quality/main",
-        base_parameters={
-            **notebook_params,
-            'dag_id': dag.dag_id,
-            'run_id': '{{ run_id }}',
-        },
+        base_parameters=notebook_params,
     ),
     dag=dag,
 )
 
-# Task: Pipeline Metadata Recording
+# Compute end-to-end status (runs even when upstream fails)
+def compute_final_status(**context):
+    dag_run = context.get("dag_run")
+    if dag_run is None:
+        return {
+            "status": "failed",
+            "dq_passed": None,
+            "dq_report_path": None,
+            "failed_tasks": ["missing_dag_run"],
+        }
+
+    skip_task_ids = {"compute_final_status", "record_pipeline_metadata"}
+    tis = [ti for ti in dag_run.get_task_instances() if ti.task_id not in skip_task_ids]
+
+    failed = [ti for ti in tis if ti.state in {State.FAILED, State.UPSTREAM_FAILED}]
+    status = "failed" if failed else "success"
+
+    dq_ti = dag_run.get_task_instance("data_quality_validation")
+    if dq_ti is None:
+        dq_passed = None
+    elif dq_ti.state == State.SUCCESS:
+        dq_passed = True
+    elif dq_ti.state == State.FAILED:
+        dq_passed = False
+    else:
+        dq_passed = None
+
+    ds = context.get("ds") or "unknown"
+    dq_report_path = f"s3://algblogs-lakehouse-prod/dq-reports/{ds}/daily_batch"
+
+    return {
+        "status": status,
+        "dq_passed": dq_passed,
+        "dq_report_path": dq_report_path,
+        "failed_tasks": [ti.task_id for ti in failed][:50],
+    }
+
+
+compute_status = PythonOperator(
+    task_id="compute_final_status",
+    python_callable=compute_final_status,
+    trigger_rule=TriggerRule.ALL_DONE,
+    dag=dag,
+)
+
+# Task: Pipeline Metadata Recording (runs even when upstream fails)
 record_metadata = DatabricksSubmitRunOperator(
     task_id='record_pipeline_metadata',
     databricks_conn_id='databricks_default',
@@ -207,14 +259,16 @@ record_metadata = DatabricksSubmitRunOperator(
         notebook_path=f"{NOTEBOOK_BASE_PATH}/pipelines/metadata/main",
         base_parameters={
             **notebook_params,
-            'dag_id': dag.dag_id,
-            'run_id': '{{ run_id }}',
-            'status': 'SUCCESS',
+            'status': "{{ ti.xcom_pull(task_ids='compute_final_status')['status'] }}",
+            'dq_passed': "{{ ti.xcom_pull(task_ids='compute_final_status')['dq_passed'] }}",
+            'dq_report_path': "{{ ti.xcom_pull(task_ids='compute_final_status')['dq_report_path'] }}",
         },
     ),
+    trigger_rule=TriggerRule.ALL_DONE,
     dag=dag,
 )
 
 # Define task dependencies
-raw_to_staged >> enrichment >> curated_products
-curated_products >> curated_feed >> data_quality_check >> record_metadata
+_ = raw_to_staged >> enrichment >> curated_products
+_ = curated_products >> curated_feed >> data_quality_check
+_ = [raw_to_staged, enrichment, curated_products, curated_feed, data_quality_check] >> compute_status >> record_metadata
