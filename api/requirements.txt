@@ -8,3 +8,4 @@ boto3==1.34.14
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
 databricks-sql-connector==4.2.4
+pymongo==4.7.2

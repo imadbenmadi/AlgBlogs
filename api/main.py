@@ -23,6 +23,13 @@ import math
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
+try:
+    from pymongo import MongoClient
+    from pymongo.errors import DuplicateKeyError
+except Exception:  # pragma: no cover
+    MongoClient = None  # type: ignore[assignment]
+    DuplicateKeyError = Exception  # type: ignore[assignment]
+
 from data_backend import build_backend
 from pipeline_backend import build_airflow_client
 from models import (
@@ -124,6 +131,10 @@ DB_PATH = os.getenv(
     "ALGBLOGS_DB_PATH",
     str((Path(__file__).parent / "algblogs.db").resolve()),
 )
+
+AUTH_STORE = (os.getenv("ALGBLOGS_AUTH_STORE") or "sqlite").strip().lower()
+MONGO_URI = os.getenv("ALGBLOGS_MONGO_URI")
+MONGO_DB_NAME = os.getenv("ALGBLOGS_MONGO_DB") or "algblogs"
 
 ALGBLOGS_ENV = (os.getenv("ALGBLOGS_ENV") or os.getenv("ENV") or "").strip().lower()
 IS_PROD_ENV = ALGBLOGS_ENV in {"prod", "production"}
@@ -278,11 +289,81 @@ def _db_connect() -> sqlite3.Connection:
     return conn
 
 
+_MONGO_CLIENT: Optional["MongoClient"] = None
+
+
+def _auth_store_is_mongo() -> bool:
+    return AUTH_STORE in {"mongo", "mongodb", "docdb", "documentdb"}
+
+
+def _mongo_client() -> "MongoClient":
+    global _MONGO_CLIENT
+    if _MONGO_CLIENT is not None:
+        return _MONGO_CLIENT
+    if MongoClient is None:
+        raise RuntimeError("pymongo is not available; install api/requirements.txt")
+    if not MONGO_URI:
+        raise RuntimeError("ALGBLOGS_MONGO_URI is required when ALGBLOGS_AUTH_STORE=mongo")
+    _MONGO_CLIENT = MongoClient(MONGO_URI)
+    return _MONGO_CLIENT
+
+
+def _mongo_db():
+    return _mongo_client()[MONGO_DB_NAME]
+
+
+def _mongo_init() -> None:
+    if not _auth_store_is_mongo():
+        return
+    db = _mongo_db()
+    users = db["users"]
+    bans = db["bans"]
+    admin_logins = db["admin_logins"]
+
+    # Unique indexes (partial so missing fields don't collide).
+    try:
+        users.create_index("id", unique=True, name="ux_users_id")
+        users.create_index(
+            "email",
+            unique=True,
+            name="ux_users_email",
+            partialFilterExpression={"email": {"$type": "string"}},
+        )
+        users.create_index(
+            "phone",
+            unique=True,
+            name="ux_users_phone",
+            partialFilterExpression={"phone": {"$type": "string"}},
+        )
+        users.create_index("created_at", name="ix_users_created_at")
+    except Exception:
+        pass
+
+    try:
+        bans.create_index("user_id", unique=True, name="ux_bans_user_id")
+        bans.create_index("created_at", name="ix_bans_created_at")
+    except Exception:
+        pass
+
+    try:
+        admin_logins.create_index("created_at", name="ix_admin_logins_created_at")
+        admin_logins.create_index("admin_email", name="ix_admin_logins_admin_email")
+    except Exception:
+        pass
+
+
 def _iso_utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
 def _init_db() -> None:
+    # Always initialize Mongo indexes early when enabled.
+    try:
+        _mongo_init()
+    except Exception:
+        # Best-effort; don't break local dev if Mongo isn't up yet.
+        pass
+
     Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
     with _db_connect() as conn:
         conn.execute(
@@ -707,6 +788,25 @@ def _featured_posts_set(*, post_ids: Optional[List[str]] = None) -> set[str]:
 
 
 def _get_ban_row(user_id: str) -> Optional[Dict[str, Any]]:
+    if _auth_store_is_mongo():
+        try:
+            doc = _mongo_db()["bans"].find_one({"user_id": str(user_id)}, {"_id": 0})
+            if not doc:
+                return None
+            banned_until = doc.get("banned_until")
+            created_at = doc.get("created_at")
+            return {
+                "user_id": str(doc.get("user_id")),
+                "reason": doc.get("reason"),
+                "banned_until": (
+                    banned_until.isoformat() if isinstance(banned_until, datetime) else doc.get("banned_until")
+                ),
+                "created_at": created_at.isoformat() if isinstance(created_at, datetime) else doc.get("created_at"),
+                "created_by": doc.get("created_by"),
+            }
+        except Exception:
+            return None
+
     _init_db()
     try:
         with _db_connect() as conn:
@@ -1343,22 +1443,74 @@ def _row_to_user_dict(row: sqlite3.Row) -> Dict[str, Any]:
     }
 
 
+def _mongo_doc_to_user_dict(doc: Dict[str, Any]) -> Dict[str, Any]:
+    created_at_raw = doc.get("created_at")
+    if isinstance(created_at_raw, datetime):
+        created_at_dt = created_at_raw
+    else:
+        try:
+            created_at_dt = datetime.fromisoformat(str(created_at_raw))
+        except Exception:
+            created_at_dt = datetime.now(timezone.utc)
+
+    return {
+        "id": str(doc.get("id") or ""),
+        "email": (str(doc.get("email")).lower().strip() if doc.get("email") else None),
+        "phone": (str(doc.get("phone")).strip() if doc.get("phone") else None),
+        "username": str(doc.get("username") or ""),
+        "wilaya_id": int(doc.get("wilaya_id") or 0),
+        "created_at": created_at_dt,
+        "birth_year": int(doc.get("birth_year")) if doc.get("birth_year") is not None else None,
+        "show_sensitive_content": bool(doc.get("show_sensitive_content") or False),
+        "password_hash": str(doc.get("password_hash") or ""),
+    }
+
+
 def _get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
+    if _auth_store_is_mongo():
+        try:
+            doc = _mongo_db()["users"].find_one({"id": str(user_id)}, {"_id": 0})
+            return _mongo_doc_to_user_dict(doc) if doc else None
+        except Exception:
+            return None
+
     with _db_connect() as conn:
         row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
-        return _row_to_user_dict(row) if row else None
+    return _row_to_user_dict(row) if row else None
 
 
 def _get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
+    email = str(email or "").strip().lower()
+    if not email:
+        return None
+
+    if _auth_store_is_mongo():
+        try:
+            doc = _mongo_db()["users"].find_one({"email": email}, {"_id": 0})
+            return _mongo_doc_to_user_dict(doc) if doc else None
+        except Exception:
+            return None
+
     with _db_connect() as conn:
         row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
-        return _row_to_user_dict(row) if row else None
+    return _row_to_user_dict(row) if row else None
 
 
 def _get_user_by_phone(phone: str) -> Optional[Dict[str, Any]]:
+    phone = str(phone or "").strip()
+    if not phone:
+        return None
+
+    if _auth_store_is_mongo():
+        try:
+            doc = _mongo_db()["users"].find_one({"phone": phone}, {"_id": 0})
+            return _mongo_doc_to_user_dict(doc) if doc else None
+        except Exception:
+            return None
+
     with _db_connect() as conn:
         row = conn.execute("SELECT * FROM users WHERE phone = ?", (phone,)).fetchone()
-        return _row_to_user_dict(row) if row else None
+    return _row_to_user_dict(row) if row else None
 
 
 def _create_user(
@@ -1374,25 +1526,85 @@ def _create_user(
     user_id = str(uuid.uuid4())
     created_at = datetime.now().isoformat()
     password_hash = pwd_context.hash(password)
-    with _db_connect() as conn:
-        conn.execute(
-            "INSERT INTO users (id, email, phone, username, password_hash, wilaya_id, created_at, birth_year, show_sensitive_content) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                user_id,
-                email,
-                phone,
-                username,
-                password_hash,
-                int(wilaya_id),
-                created_at,
-                int(birth_year) if birth_year is not None else None,
-                1 if show_sensitive_content else 0,
-            ),
-        )
+
+    if _auth_store_is_mongo():
+        _mongo_init()
+        doc: Dict[str, Any] = {
+            "id": user_id,
+            "username": str(username),
+            "password_hash": password_hash,
+            "wilaya_id": int(wilaya_id),
+            "created_at": datetime.fromisoformat(created_at),
+            "show_sensitive_content": bool(show_sensitive_content),
+        }
+        if email:
+            doc["email"] = str(email).strip().lower()
+        if phone:
+            doc["phone"] = str(phone).strip()
+        if birth_year is not None:
+            doc["birth_year"] = int(birth_year)
+        try:
+            _mongo_db()["users"].insert_one(doc)
+        except DuplicateKeyError:
+            raise HTTPException(status_code=409, detail="Email/phone already exists")
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed to create user: {e}")
+    else:
+        with _db_connect() as conn:
+            conn.execute(
+                "INSERT INTO users (id, email, phone, username, password_hash, wilaya_id, created_at, birth_year, show_sensitive_content) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    user_id,
+                    email,
+                    phone,
+                    username,
+                    password_hash,
+                    int(wilaya_id),
+                    created_at,
+                    int(birth_year) if birth_year is not None else None,
+                    1 if show_sensitive_content else 0,
+                ),
+            )
+
     user = _get_user_by_id(user_id)
     if not user:
         raise HTTPException(status_code=500, detail="Failed to create user")
     return user
+
+
+def _update_user_fields(*, user_id: str, updates: Dict[str, Any]) -> None:
+    if not updates:
+        return
+
+    if _auth_store_is_mongo():
+        _mongo_init()
+        set_doc: Dict[str, Any] = {}
+        for k, v in updates.items():
+            if k == "email":
+                set_doc[k] = (str(v).strip().lower() if v else None)
+            elif k == "phone":
+                set_doc[k] = (str(v).strip() if v else None)
+            elif k in {"wilaya_id", "birth_year"}:
+                set_doc[k] = int(v) if v is not None else None
+            elif k == "show_sensitive_content":
+                if isinstance(v, (int, str)):
+                    set_doc[k] = bool(int(v))
+                else:
+                    set_doc[k] = bool(v)
+            else:
+                set_doc[k] = v
+        try:
+            res = _mongo_db()["users"].update_one({"id": str(user_id)}, {"$set": set_doc})
+            if res.matched_count == 0:
+                raise HTTPException(status_code=404, detail="User not found")
+        except DuplicateKeyError:
+            raise HTTPException(status_code=409, detail="Email/phone already exists")
+        return
+
+    cols = ", ".join([f"{k} = ?" for k in updates.keys()])
+    vals = list(updates.values())
+    with _db_connect() as conn:
+        conn.execute(f"UPDATE users SET {cols} WHERE id = ?", (*vals, user_id))
 
 
 def _calc_age(birth_year: Optional[int]) -> Optional[int]:
@@ -1478,6 +1690,22 @@ def _get_current_admin_email(credentials: HTTPAuthorizationCredentials = Depends
 
 
 def _record_admin_login(*, admin_email: str, success: bool, request: Request) -> None:
+    if _auth_store_is_mongo():
+        _mongo_init()
+        ip = request.client.host if request.client else None
+        user_agent = request.headers.get("user-agent")
+        _mongo_db()["admin_logins"].insert_one(
+            {
+                "id": str(uuid.uuid4()),
+                "admin_email": str(admin_email),
+                "ip": ip,
+                "user_agent": user_agent,
+                "success": bool(success),
+                "created_at": datetime.now(timezone.utc),
+            }
+        )
+        return
+
     _init_db()
     ip = request.client.host if request.client else None
     user_agent = request.headers.get("user-agent")
@@ -1549,43 +1777,81 @@ async def admin_login_history(
     _: str = Depends(_get_current_admin_email),
 ):
     _init_db()
-    with _db_connect() as conn:
-        rows = conn.execute(
-            "SELECT id, admin_email, ip, user_agent, success, created_at FROM admin_logins ORDER BY created_at DESC LIMIT ?",
-            (int(limit),),
-        ).fetchall()
+    if _auth_store_is_mongo():
+        docs = (
+            _mongo_db()["admin_logins"]
+            .find({}, {"_id": 0})
+            .sort("created_at", -1)
+            .limit(int(limit))
+        )
+        rows = list(docs)
+    else:
+        with _db_connect() as conn:
+            rows = conn.execute(
+                "SELECT id, admin_email, ip, user_agent, success, created_at FROM admin_logins ORDER BY created_at DESC LIMIT ?",
+                (int(limit),),
+            ).fetchall()
 
     items: List[AdminLoginHistoryItem] = []
     for r in rows:
-        items.append(
-            AdminLoginHistoryItem(
-                id=r["id"],
-                admin_email=r["admin_email"],
-                ip=r["ip"],
-                user_agent=r["user_agent"],
-                success=bool(r["success"]),
-                created_at=datetime.fromisoformat(r["created_at"]),
+        if isinstance(r, sqlite3.Row):
+            created_at_dt = datetime.fromisoformat(r["created_at"])
+            items.append(
+                AdminLoginHistoryItem(
+                    id=r["id"],
+                    admin_email=r["admin_email"],
+                    ip=r["ip"],
+                    user_agent=r["user_agent"],
+                    success=bool(r["success"]),
+                    created_at=created_at_dt,
+                )
             )
-        )
+        else:
+            created_at_raw = r.get("created_at")
+            created_at_dt = created_at_raw if isinstance(created_at_raw, datetime) else datetime.fromisoformat(str(created_at_raw))
+            items.append(
+                AdminLoginHistoryItem(
+                    id=str(r.get("id")),
+                    admin_email=str(r.get("admin_email")),
+                    ip=r.get("ip"),
+                    user_agent=r.get("user_agent"),
+                    success=bool(r.get("success")),
+                    created_at=created_at_dt,
+                )
+            )
     return items
 
 
 @app.get("/admin/auth/analysis", response_model=AdminLoginAnalysis, tags=["Admin"])
 async def admin_login_analysis(_: str = Depends(_get_current_admin_email)):
     _init_db()
-    with _db_connect() as conn:
-        total = conn.execute("SELECT COUNT(1) AS c FROM admin_logins").fetchone()["c"]
-        ok = conn.execute("SELECT COUNT(1) AS c FROM admin_logins WHERE success = 1").fetchone()["c"]
-        fail = conn.execute("SELECT COUNT(1) AS c FROM admin_logins WHERE success = 0").fetchone()["c"]
-        last = conn.execute(
-            "SELECT created_at FROM admin_logins WHERE success = 1 ORDER BY created_at DESC LIMIT 1"
-        ).fetchone()
+    if _auth_store_is_mongo():
+        col = _mongo_db()["admin_logins"]
+        total = col.count_documents({})
+        ok = col.count_documents({"success": True})
+        fail = col.count_documents({"success": False})
+        last_list = list(col.find({"success": True}).sort("created_at", -1).limit(1))
+        last_success_at = last_list[0].get("created_at") if last_list else None
+        if last_success_at is not None and not isinstance(last_success_at, datetime):
+            try:
+                last_success_at = datetime.fromisoformat(str(last_success_at))
+            except Exception:
+                last_success_at = None
+    else:
+        with _db_connect() as conn:
+            total = conn.execute("SELECT COUNT(1) AS c FROM admin_logins").fetchone()["c"]
+            ok = conn.execute("SELECT COUNT(1) AS c FROM admin_logins WHERE success = 1").fetchone()["c"]
+            fail = conn.execute("SELECT COUNT(1) AS c FROM admin_logins WHERE success = 0").fetchone()["c"]
+            last = conn.execute(
+                "SELECT created_at FROM admin_logins WHERE success = 1 ORDER BY created_at DESC LIMIT 1"
+            ).fetchone()
+        last_success_at = datetime.fromisoformat(last["created_at"]) if last else None
 
     return AdminLoginAnalysis(
         total_attempts=int(total),
         successful_attempts=int(ok),
         failed_attempts=int(fail),
-        last_success_at=datetime.fromisoformat(last["created_at"]) if last else None,
+        last_success_at=last_success_at,
     )
 
 
@@ -1597,6 +1863,49 @@ async def admin_list_users(
     _: str = Depends(_get_current_admin_email),
 ):
     _init_db()
+    if _auth_store_is_mongo():
+        users_col = _mongo_db()["users"]
+        filt: Dict[str, Any] = {}
+        if q:
+            needle = str(q).strip().lower()
+            filt = {
+                "$or": [
+                    {"username": {"$regex": needle, "$options": "i"}},
+                    {"email": {"$regex": needle, "$options": "i"}},
+                    {"phone": {"$regex": needle, "$options": "i"}},
+                ]
+            }
+        docs = (
+            users_col.find(filt, {"_id": 0})
+            .sort("created_at", -1)
+            .skip(int(offset))
+            .limit(int(limit))
+        )
+        out: List[AdminUserSummary] = []
+        for d in docs:
+            user = _mongo_doc_to_user_dict(d)
+            ban = _get_ban_row(user["id"])
+            banned_until_dt = None
+            if ban and ban.get("banned_until"):
+                try:
+                    banned_until_dt = datetime.fromisoformat(str(ban.get("banned_until")))
+                except Exception:
+                    banned_until_dt = None
+            out.append(
+                AdminUserSummary(
+                    id=user["id"],
+                    email=user.get("email"),
+                    phone=user.get("phone"),
+                    username=user.get("username"),
+                    wilaya_id=int(user.get("wilaya_id") or 0),
+                    created_at=user["created_at"],
+                    is_banned=bool(_is_user_banned(user["id"])),
+                    banned_until=banned_until_dt,
+                    ban_reason=(ban.get("reason") if ban else None),
+                )
+            )
+        return out
+
     query = """
     SELECT u.id,
            u.email,
@@ -1652,6 +1961,29 @@ async def admin_list_users(
 @app.get("/admin/users/{user_id}", response_model=AdminUserSummary, tags=["Admin"])
 async def admin_get_user(user_id: str, _: str = Depends(_get_current_admin_email)):
     _init_db()
+    if _auth_store_is_mongo():
+        user = _get_user_by_id(user_id)
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+        ban = _get_ban_row(user_id)
+        banned_until_dt = None
+        if ban and ban.get("banned_until"):
+            try:
+                banned_until_dt = datetime.fromisoformat(str(ban.get("banned_until")))
+            except Exception:
+                banned_until_dt = None
+        return AdminUserSummary(
+            id=user["id"],
+            email=user.get("email"),
+            phone=user.get("phone"),
+            username=user.get("username"),
+            wilaya_id=int(user.get("wilaya_id") or 0),
+            created_at=user["created_at"],
+            is_banned=bool(_is_user_banned(user_id)),
+            banned_until=banned_until_dt,
+            ban_reason=(ban.get("reason") if ban else None),
+        )
+
     with _db_connect() as conn:
         r = conn.execute(
             """
@@ -1711,17 +2043,7 @@ async def admin_update_user(
 
     if not updates:
         return await admin_get_user(user_id, _)
-
-    set_clause = ", ".join([f"{k} = ?" for k in updates.keys()])
-    params = list(updates.values()) + [user_id]
-    try:
-        with _db_connect() as conn:
-            cur = conn.execute(f"UPDATE users SET {set_clause} WHERE id = ?", tuple(params))
-            if cur.rowcount == 0:
-                raise HTTPException(status_code=404, detail="User not found")
-    except sqlite3.IntegrityError:
-        raise HTTPException(status_code=409, detail="Email/phone already exists")
-
+    _update_user_fields(user_id=user_id, updates=updates)
     return await admin_get_user(user_id, _)
 
 
@@ -1736,19 +2058,36 @@ async def admin_ban_user(
     now = datetime.utcnow().isoformat()
     banned_until = payload.banned_until.isoformat() if payload.banned_until else None
     reason = (payload.reason or "").strip() or None
-    with _db_connect() as conn:
-        conn.execute(
-            """
-            INSERT INTO banned_users (user_id, reason, banned_until, created_at, created_by)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(user_id) DO UPDATE SET
-                reason=excluded.reason,
-                banned_until=excluded.banned_until,
-                created_at=excluded.created_at,
-                created_by=excluded.created_by
-            """,
-            (str(user_id), reason, banned_until, now, str(admin_email)),
+
+    if _auth_store_is_mongo():
+        _mongo_init()
+        _mongo_db()["bans"].update_one(
+            {"user_id": str(user_id)},
+            {
+                "$set": {
+                    "user_id": str(user_id),
+                    "reason": reason,
+                    "banned_until": banned_until,
+                    "created_at": datetime.fromisoformat(now),
+                    "created_by": str(admin_email),
+                }
+            },
+            upsert=True,
         )
+    else:
+        with _db_connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO banned_users (user_id, reason, banned_until, created_at, created_by)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    reason=excluded.reason,
+                    banned_until=excluded.banned_until,
+                    created_at=excluded.created_at,
+                    created_by=excluded.created_by
+                """,
+                (str(user_id), reason, banned_until, now, str(admin_email)),
+            )
 
     _track_analytics_event(
         request,
@@ -1771,8 +2110,12 @@ async def admin_unban_user(
     admin_email: str = Depends(_get_current_admin_email),
 ):
     _init_db()
-    with _db_connect() as conn:
-        conn.execute("DELETE FROM banned_users WHERE user_id = ?", (str(user_id),))
+    if _auth_store_is_mongo():
+        _mongo_init()
+        _mongo_db()["bans"].delete_one({"user_id": str(user_id)})
+    else:
+        with _db_connect() as conn:
+            conn.execute("DELETE FROM banned_users WHERE user_id = ?", (str(user_id),))
 
     _track_analytics_event(
         request,
@@ -2414,10 +2757,7 @@ async def update_me(payload: UpdateMeRequest, user_id: str = Depends(_get_curren
         updates["show_sensitive_content"] = 1 if bool(payload.show_sensitive_content) else 0
 
     if updates:
-        cols = ", ".join([f"{k} = ?" for k in updates.keys()])
-        vals = list(updates.values())
-        with _db_connect() as conn:
-            conn.execute(f"UPDATE users SET {cols} WHERE id = ?", (*vals, user_id))
+        _update_user_fields(user_id=user_id, updates=updates)
 
     updated = _get_user_by_id(user_id)
     if not updated:
@@ -2436,8 +2776,7 @@ async def change_password(payload: ChangePasswordRequest, user_id: str = Depends
         raise HTTPException(status_code=401, detail="Invalid current password")
 
     new_hash = pwd_context.hash(payload.new_password)
-    with _db_connect() as conn:
-        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (new_hash, user_id))
+    _update_user_fields(user_id=user_id, updates={"password_hash": new_hash})
     return {"success": True}
 
 # ============================================================================

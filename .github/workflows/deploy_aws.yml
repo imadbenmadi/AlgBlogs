@@ -1,0 +1,121 @@
+name: Deploy (AWS)
+
+on:
+    push:
+        branches: ['main']
+    workflow_dispatch: {}
+
+permissions:
+    contents: read
+    id-token: write
+
+concurrency:
+    group: deploy-aws
+    cancel-in-progress: true
+
+jobs:
+    deploy:
+        runs-on: ubuntu-latest
+        env:
+            AWS_REGION: eu-central-1
+            TF_IN_AUTOMATION: 'true'
+            TF_INPUT: 'false'
+
+            # Terraform variables (secrets)
+            TF_VAR_jwt_secret: ${{ secrets.JWT_SECRET }}
+            TF_VAR_admin_email: ${{ secrets.ADMIN_EMAIL }}
+            TF_VAR_admin_password: ${{ secrets.ADMIN_PASSWORD }}
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Configure AWS credentials (OIDC)
+              uses: aws-actions/configure-aws-credentials@v4
+              with:
+                  role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+                  aws-region: ${{ env.AWS_REGION }}
+
+            - name: Set up Terraform
+              uses: hashicorp/setup-terraform@v3
+              with:
+                  terraform_version: 1.7.5
+
+            - name: Terraform init
+              working-directory: infrastructure/terraform_app
+              run: terraform init
+
+            - name: Terraform apply
+              working-directory: infrastructure/terraform_app
+              run: terraform apply -auto-approve
+
+            - name: Read Terraform outputs
+              id: tf
+              working-directory: infrastructure/terraform_app
+              run: |
+                  echo "instance_id=$(terraform output -raw app_instance_id)" >> $GITHUB_OUTPUT
+                  echo "public_ip=$(terraform output -raw app_public_ip)" >> $GITHUB_OUTPUT
+                  echo "api_repo=$(terraform output -raw api_ecr_repo)" >> $GITHUB_OUTPUT
+                  echo "ui_repo=$(terraform output -raw users_ui_ecr_repo)" >> $GITHUB_OUTPUT
+
+            - name: Login to ECR
+              uses: aws-actions/amazon-ecr-login@v2
+
+            - name: Build & push API image
+              env:
+                  API_REPO: ${{ steps.tf.outputs.api_repo }}
+                  SHA: ${{ github.sha }}
+              run: |
+                  docker build -f api/Dockerfile -t "$API_REPO:latest" -t "$API_REPO:$SHA" .
+                  docker push "$API_REPO:latest"
+                  docker push "$API_REPO:$SHA"
+
+            - name: Build & push Users UI image
+              env:
+                  UI_REPO: ${{ steps.tf.outputs.ui_repo }}
+                  SHA: ${{ github.sha }}
+                  PUBLIC_IP: ${{ steps.tf.outputs.public_ip }}
+              run: |
+                  docker build -f users_ui/Dockerfile --build-arg NEXT_PUBLIC_API_URL="http://$PUBLIC_IP:8000" -t "$UI_REPO:latest" -t "$UI_REPO:$SHA" .
+                  docker push "$UI_REPO:latest"
+                  docker push "$UI_REPO:$SHA"
+
+            - name: Wait for SSM
+              env:
+                  INSTANCE_ID: ${{ steps.tf.outputs.instance_id }}
+              run: |
+                  set -e
+                  for i in $(seq 1 30); do
+                    COUNT=$(aws ssm describe-instance-information \
+                      --filters Key=InstanceIds,Values=$INSTANCE_ID \
+                      --query 'InstanceInformationList | length(@)' \
+                      --output text || true)
+                    if [ "$COUNT" != "0" ]; then
+                      echo "SSM ready"
+                      exit 0
+                    fi
+                    echo "Waiting for SSM agent ($i/30)"
+                    sleep 10
+                  done
+                  echo "SSM not ready in time" >&2
+                  exit 2
+
+            - name: Deploy on EC2 via SSM
+              env:
+                  INSTANCE_ID: ${{ steps.tf.outputs.instance_id }}
+              run: |
+                  set -e
+                  CMD_ID=$(aws ssm send-command \
+                    --instance-ids "$INSTANCE_ID" \
+                    --document-name "AWS-RunShellScript" \
+                    --parameters 'commands=["sudo /opt/algblogs/deploy.sh"]' \
+                    --query 'Command.CommandId' \
+                    --output text)
+
+                  aws ssm wait command-executed --command-id "$CMD_ID" --instance-id "$INSTANCE_ID"
+                  aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" --output json
+
+            - name: Output URLs
+              run: |
+                  echo "UI:  http://${{ steps.tf.outputs.public_ip }}"
+                  echo "API: http://${{ steps.tf.outputs.public_ip }}:8000/health"

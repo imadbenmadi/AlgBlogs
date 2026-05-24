@@ -1,0 +1,86 @@
+name: CI
+
+on:
+    pull_request: {}
+    push:
+        branches: ['main', 'develop']
+
+permissions:
+    contents: read
+
+jobs:
+    api:
+        name: API (lint/smoke)
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Set up Python
+              uses: actions/setup-python@v5
+              with:
+                  python-version: '3.11'
+
+            - name: Install API deps
+              run: |
+                  python -m pip install --upgrade pip
+                  pip install -r api/requirements.txt
+
+            - name: Compile check
+              run: python -m compileall api
+
+            - name: Start API
+              env:
+                  ALGBLOGS_ENV: dev
+                  ALGBLOGS_DATA_BACKEND: local_seed
+                  JWT_SECRET: dev_jwt_secret_change_me
+                  ADMIN_EMAIL: admin@admin.com
+                  ADMIN_PASSWORD: admin1234
+              run: |
+                  cd api
+                  nohup python -m uvicorn main:app --host 127.0.0.1 --port 8000 > /tmp/api.log 2>&1 &
+
+            - name: Wait for API health
+              run: |
+                  for i in $(seq 1 30); do
+                    if curl -fsS http://127.0.0.1:8000/health >/dev/null; then
+                      echo "API is healthy"
+                      exit 0
+                    fi
+                    echo "Waiting for API ($i/30)"
+                    sleep 1
+                  done
+                  echo "API did not become healthy" >&2
+                  echo "--- api log ---" >&2
+                  tail -n 200 /tmp/api.log || true
+                  exit 2
+
+            - name: OpenAPI sweep test
+              env:
+                  OPENAPI_SWEEP_TIMEOUT: '30'
+              run: |
+                  python api/openapi_sweep_test.py http://127.0.0.1:8000
+
+    users_ui:
+        name: Users UI (build)
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Set up Node
+              uses: actions/setup-node@v4
+              with:
+                  node-version: '20'
+                  cache: npm
+                  cache-dependency-path: users_ui/package-lock.json
+
+            - name: Install
+              working-directory: users_ui
+              run: npm ci
+
+            - name: Build
+              working-directory: users_ui
+              env:
+                  NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
+              run: npm run build

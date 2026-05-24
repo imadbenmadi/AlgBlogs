@@ -1,0 +1,45 @@
+services:
+    mongo:
+        image: mongo:7
+        ports:
+            - '27017:27017'
+        volumes:
+            - mongo_data:/data/db
+
+    api:
+        build:
+            context: .
+            dockerfile: api/Dockerfile
+        ports:
+            - '8000:8000'
+        environment:
+            # Use Mongo for auth/users so you satisfy the “backend database” requirement.
+            ALGBLOGS_AUTH_STORE: mongo
+            ALGBLOGS_MONGO_URI: mongodb://mongo:27017
+            ALGBLOGS_MONGO_DB: algblogs
+
+            # Keep the rest of the platform usable without Databricks.
+            ALGBLOGS_DATA_BACKEND: local_seed
+
+            # Dev-safe defaults
+            ALGBLOGS_ENV: dev
+            JWT_SECRET: dev_jwt_secret_change_me
+            ADMIN_EMAIL: admin@admin.com
+            ADMIN_PASSWORD: admin1234
+            ALGBLOGS_CORS_ORIGINS: http://localhost:3000,http://localhost:3001
+        depends_on:
+            - mongo
+
+    users_ui:
+        build:
+            context: .
+            dockerfile: users_ui/Dockerfile
+            args:
+                NEXT_PUBLIC_API_URL: http://localhost:8000
+        ports:
+            - '3000:3000'
+        depends_on:
+            - api
+
+volumes:
+    mongo_data:

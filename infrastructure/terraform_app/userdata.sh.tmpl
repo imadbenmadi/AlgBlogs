@@ -1,0 +1,85 @@
+#!/bin/bash
+set -euo pipefail
+
+# Basic packages
+dnf -y update
+dnf -y install docker awscli curl
+
+systemctl enable docker
+systemctl start docker
+usermod -aG docker ec2-user || true
+
+# docker compose plugin
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -L "https://github.com/docker/compose/releases/download/v2.29.2/docker-compose-linux-x86_64" -o /usr/local/lib/docker/cli-plugins/docker-compose
+chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+
+# App directory
+mkdir -p /opt/algblogs
+
+cat > /opt/algblogs/docker-compose.yml <<'YAML'
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+
+  api:
+    image: ${api_image}
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      ALGBLOGS_ENV: production
+      ALGBLOGS_DATA_BACKEND: local_seed
+
+      # Use MongoDB as the backend database for auth/users
+      ALGBLOGS_AUTH_STORE: mongo
+      ALGBLOGS_MONGO_URI: mongodb://mongo:27017
+      ALGBLOGS_MONGO_DB: algblogs
+
+      JWT_SECRET: ${jwt_secret}
+      ADMIN_EMAIL: ${admin_email}
+      ADMIN_PASSWORD: ${admin_password}
+
+      # CORS for the UI on the same host
+      ALGBLOGS_CORS_ORIGINS: http://localhost,http://127.0.0.1
+      ALGBLOGS_CORS_ORIGIN_REGEX: ^https?://.*$
+    depends_on:
+      - mongo
+
+  users_ui:
+    image: ${users_ui_image}
+    restart: unless-stopped
+    ports:
+      - "80:3000"
+    depends_on:
+      - api
+
+volumes:
+  mongo_data:
+YAML
+
+cat > /opt/algblogs/deploy.sh <<'SH'
+#!/bin/bash
+set -euo pipefail
+
+cd /opt/algblogs
+
+# Login to ECR (instance role provides auth)
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+aws ecr get-login-password --region ${aws_region} | docker login --username AWS --password-stdin "$ACCOUNT_ID.dkr.ecr.${aws_region}.amazonaws.com"
+
+docker compose pull
+docker compose up -d
+
+echo "DEPLOY_OK"
+SH
+
+chmod +x /opt/algblogs/deploy.sh
+
+# Try initial boot (images may not exist yet; CI will run deploy.sh later)
+set +e
+/opt/algblogs/deploy.sh
+set -e
