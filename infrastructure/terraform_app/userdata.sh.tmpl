@@ -1,22 +1,24 @@
 #!/bin/bash
 set -euo pipefail
 
-# Basic packages
+# ─── System packages ──────────────────────────────────────────────────────────
 dnf -y update
-dnf -y install docker awscli curl
+dnf -y install docker awscli curl mongodb-mongosh
 
 systemctl enable docker
 systemctl start docker
 usermod -aG docker ec2-user || true
 
-# docker compose plugin
+# Docker Compose plugin
 mkdir -p /usr/local/lib/docker/cli-plugins
-curl -L "https://github.com/docker/compose/releases/download/v2.29.2/docker-compose-linux-x86_64" -o /usr/local/lib/docker/cli-plugins/docker-compose
+curl -L "https://github.com/docker/compose/releases/download/v2.29.2/docker-compose-linux-x86_64" \
+  -o /usr/local/lib/docker/cli-plugins/docker-compose
 chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
 
-# App directory
+# ─── App directory ────────────────────────────────────────────────────────────
 mkdir -p /opt/algblogs
 
+# ─── docker-compose.yml ───────────────────────────────────────────────────────
 cat > /opt/algblogs/docker-compose.yml <<'YAML'
 services:
   mongo:
@@ -24,6 +26,12 @@ services:
     restart: unless-stopped
     volumes:
       - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
 
   api:
     image: ${api_image}
@@ -33,21 +41,23 @@ services:
     environment:
       ALGBLOGS_ENV: production
       ALGBLOGS_DATA_BACKEND: local_seed
-
-      # Use MongoDB as the backend database for auth/users
       ALGBLOGS_AUTH_STORE: mongo
       ALGBLOGS_MONGO_URI: mongodb://mongo:27017
       ALGBLOGS_MONGO_DB: algblogs
-
       JWT_SECRET: ${jwt_secret}
       ADMIN_EMAIL: ${admin_email}
       ADMIN_PASSWORD: ${admin_password}
-
-      # CORS for the UI on the same host
       ALGBLOGS_CORS_ORIGINS: http://localhost,http://127.0.0.1
       ALGBLOGS_CORS_ORIGIN_REGEX: ^https?://.*$
     depends_on:
-      - mongo
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
   users_ui:
     image: ${users_ui_image}
@@ -55,31 +65,109 @@ services:
     ports:
       - "80:3000"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+
+  admin_dashboard:
+    image: ${admin_dashboard_image}
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   mongo_data:
 YAML
 
+# ─── deploy.sh — called by GitHub Actions via SSM ────────────────────────────
 cat > /opt/algblogs/deploy.sh <<'SH'
 #!/bin/bash
 set -euo pipefail
 
 cd /opt/algblogs
 
-# Login to ECR (instance role provides auth)
 ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-aws ecr get-login-password --region ${aws_region} | docker login --username AWS --password-stdin "$ACCOUNT_ID.dkr.ecr.${aws_region}.amazonaws.com"
+REGION=$(curl -s http://169.254.169.254/latest/meta-data/placement/region)
+
+aws ecr get-login-password --region "$REGION" \
+  | docker login --username AWS --password-stdin "$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com"
 
 docker compose pull
-docker compose up -d
+docker compose up -d --remove-orphans
 
-echo "DEPLOY_OK"
+# Remove old dangling images to save disk
+docker image prune -f
+
+echo "DEPLOY_OK $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 SH
-
 chmod +x /opt/algblogs/deploy.sh
 
-# Try initial boot (images may not exist yet; CI will run deploy.sh later)
+# ─── rollback.sh — revert to any previous image SHA ──────────────────────────
+cat > /opt/algblogs/rollback.sh <<'SH'
+#!/bin/bash
+# Usage: sudo /opt/algblogs/rollback.sh <git-sha>
+set -euo pipefail
+
+SHA=$1
+if [ -z "$SHA" ]; then
+  echo "Usage: rollback.sh <git-sha>"
+  exit 1
+fi
+
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+REGION=$(curl -s http://169.254.169.254/latest/meta-data/placement/region)
+
+cd /opt/algblogs
+
+API_REPO="$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com/algblogs-api-prod"
+UI_REPO="$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com/algblogs-users-ui-prod"
+ADMIN_REPO="$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com/algblogs-admin-dashboard-prod"
+
+# Swap latest tag for the given SHA tag
+sed -i "s|$API_REPO:latest|$API_REPO:$SHA|g"     docker-compose.yml
+sed -i "s|$UI_REPO:latest|$UI_REPO:$SHA|g"       docker-compose.yml
+sed -i "s|$ADMIN_REPO:latest|$ADMIN_REPO:$SHA|g" docker-compose.yml
+
+aws ecr get-login-password --region "$REGION" \
+  | docker login --username AWS --password-stdin "$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com"
+
+docker compose pull
+docker compose up -d --remove-orphans
+
+echo "ROLLBACK_OK to $SHA"
+SH
+chmod +x /opt/algblogs/rollback.sh
+
+# ─── backup.sh — MongoDB → S3 ─────────────────────────────────────────────────
+cat > /opt/algblogs/backup.sh <<BACKUP
+#!/bin/bash
+set -euo pipefail
+
+TIMESTAMP=\$(date +%Y%m%d_%H%M%S)
+BACKUP_DIR=/tmp/mongodump_\$TIMESTAMP
+BACKUP_FILE=/tmp/algblogs_db_\$TIMESTAMP.tar.gz
+BUCKET="${backup_bucket}"
+
+echo "[\$TIMESTAMP] Starting backup to s3://\$BUCKET/mongodb/\$TIMESTAMP/"
+
+# Dump from the running mongo container
+docker exec \$(docker compose -f /opt/algblogs/docker-compose.yml ps -q mongo) \
+  mongodump --db algblogs --archive --gzip > "\$BACKUP_FILE"
+
+aws s3 cp "\$BACKUP_FILE" "s3://\$BUCKET/mongodb/\$TIMESTAMP/algblogs.gz"
+rm -f "\$BACKUP_FILE"
+
+echo "[\$TIMESTAMP] Backup complete"
+BACKUP
+chmod +x /opt/algblogs/backup.sh
+
+# ─── Cron: daily backup at 02:00 UTC ─────────────────────────────────────────
+echo "0 2 * * * root /opt/algblogs/backup.sh >> /var/log/algblogs-backup.log 2>&1" \
+  > /etc/cron.d/algblogs-backup
+
+# ─── First boot deploy (images may not exist yet; CI will call deploy.sh) ─────
 set +e
 /opt/algblogs/deploy.sh
 set -e

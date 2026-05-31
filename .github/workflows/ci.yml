@@ -10,7 +10,7 @@ permissions:
 
 jobs:
     api:
-        name: API (lint/smoke)
+        name: API (lint / smoke test)
         runs-on: ubuntu-latest
         steps:
             - name: Checkout
@@ -51,7 +51,6 @@ jobs:
                     sleep 1
                   done
                   echo "API did not become healthy" >&2
-                  echo "--- api log ---" >&2
                   tail -n 200 /tmp/api.log || true
                   exit 2
 
@@ -81,6 +80,30 @@ jobs:
 
             - name: Build
               working-directory: users_ui
+              env:
+                  NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
+              run: npm run build
+
+    admin_dashboard:
+        name: Admin Dashboard (build)
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Set up Node
+              uses: actions/setup-node@v4
+              with:
+                  node-version: '20'
+                  cache: npm
+                  cache-dependency-path: admin_dashboard/package-lock.json
+
+            - name: Install
+              working-directory: admin_dashboard
+              run: npm ci
+
+            - name: Build
+              working-directory: admin_dashboard
               env:
                   NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
               run: npm run build
