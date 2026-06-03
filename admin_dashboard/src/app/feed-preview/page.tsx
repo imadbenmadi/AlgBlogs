@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '@/lib/api';
+import { AdminCard } from '@/components/ui/AdminCard';
+import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 
 type FeedItem = {
     post_id: string;
@@ -71,12 +73,10 @@ export default function FeedPreviewPage() {
 
     return (
         <div className="space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Feed Preview</h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    View the API-ranked feed (score + reason codes + safety/emotion metadata).
-                </p>
-            </div>
+            <AdminPageHeader
+                title="Feed Preview"
+                description="View the API-ranked feed (score + reason codes + safety/emotion metadata)."
+            />
 
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">

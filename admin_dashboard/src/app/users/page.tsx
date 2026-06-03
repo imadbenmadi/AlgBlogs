@@ -3,6 +3,9 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { adminApi } from '@/lib/api';
+import { AdminCard } from '@/components/ui/AdminCard';
+import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 
 type AdminUser = {
     id: string;
@@ -92,12 +95,10 @@ export default function UsersPage() {
 
     return (
         <div className="space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Users</h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    Manage registered users stored in SQLite (auth database).
-                </p>
-            </div>
+            <AdminPageHeader
+                title="Users"
+                description="Manage registered users stored in SQLite (auth database)."
+            />
 
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
                 <div className="flex gap-3">
@@ -174,13 +175,15 @@ export default function UsersPage() {
                                             <td className="py-2 pr-4">{u.wilaya_id}</td>
                                             <td className="py-2 pr-4">
                                                 {u.is_banned ? (
-                                                    <span className="text-red-600 dark:text-red-300 font-medium">
-                                                        Yes
-                                                    </span>
+                                                    <StatusBadge
+                                                        label="Banned"
+                                                        variant="danger"
+                                                    />
                                                 ) : (
-                                                    <span className="text-gray-500 dark:text-gray-400">
-                                                        No
-                                                    </span>
+                                                    <StatusBadge
+                                                        label="Active"
+                                                        variant="success"
+                                                    />
                                                 )}
                                             </td>
                                             <td className="py-2 pr-4 whitespace-nowrap">

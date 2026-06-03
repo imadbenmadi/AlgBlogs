@@ -3,6 +3,9 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { adminApi } from '@/lib/api';
+import { AdminCard } from '@/components/ui/AdminCard';
+import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 
 type AutomodRule = {
     id: string;
@@ -72,12 +75,10 @@ export default function AutomodPage() {
 
     return (
         <div className="space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Automod</h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    Manage keyword/regex rules enforced on post/comment creation.
-                </p>
-            </div>
+            <AdminPageHeader
+                title="Automod"
+                description="Manage keyword/regex rules enforced on post/comment creation."
+            />
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">

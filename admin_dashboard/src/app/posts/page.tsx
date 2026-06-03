@@ -5,6 +5,9 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { adminApi } from '@/lib/api';
 import { RichTextEditor } from '@/components/editor/RichTextEditor';
 import { ReadMode } from '@/components/reader/ReadMode';
+import { AdminCard } from '@/components/ui/AdminCard';
+import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
+import { StatusBadge, moderationVariant } from '@/components/ui/StatusBadge';
 
 type AdminPost = {
     post_id: string;
@@ -99,12 +102,10 @@ export default function PostsPage() {
 
     return (
         <div className="space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Posts</h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    Review and moderate posts from the lakehouse feed.
-                </p>
-            </div>
+            <AdminPageHeader
+                title="Posts"
+                description="Review and moderate posts from the lakehouse feed."
+            />
 
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
                 <div className="flex gap-3">
@@ -182,9 +183,10 @@ export default function PostsPage() {
                                             <td className="py-2 pr-4">{p.topic_id}</td>
                                             <td className="py-2 pr-4">{p.language}</td>
                                             <td className="py-2 pr-4">
-                                                <span className="rounded-full px-2 py-1 text-xs border border-gray-300 dark:border-gray-600">
-                                                    {p.moderation_status || 'active'}
-                                                </span>
+                                                <StatusBadge
+                                                    label={p.moderation_status || 'active'}
+                                                    variant={moderationVariant(p.moderation_status)}
+                                                />
                                             </td>
                                             <td className="py-2 pr-4 whitespace-nowrap">
                                                 {p.created_at

@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '@/lib/api';
+import { AdminCard } from '@/components/ui/AdminCard';
+import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 
 type CommunityHealthRow = {
     date: string;
@@ -40,14 +42,10 @@ export default function CommunityHealthPage() {
 
     return (
         <div className="space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                    Community Health
-                </h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    KPI rollups (posts, comments, active users, safety ratios).
-                </p>
-            </div>
+            <AdminPageHeader
+                title="Community Health"
+                description="KPI rollups (posts, comments, active users, safety ratios)."
+            />
 
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
                 <div className="flex flex-col sm:flex-row sm:items-end gap-4 justify-between">

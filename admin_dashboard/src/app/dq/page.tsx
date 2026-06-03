@@ -3,6 +3,8 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '@/lib/api';
+import { AdminCard } from '@/components/ui/AdminCard';
+import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 
 type DQRunItem = {
     key: string;
@@ -34,12 +36,10 @@ export default function DataQualityPage() {
 
     return (
         <div className="space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Data Quality</h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    Latest DQ report artifacts (S3 or local fallback).
-                </p>
-            </div>
+            <AdminPageHeader
+                title="Data Quality"
+                description="Latest DQ report artifacts (S3 or local fallback)."
+            />
 
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
                 <div className="flex items-center justify-between">

@@ -2,6 +2,8 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '@/lib/api';
+import { AdminCard } from '@/components/ui/AdminCard';
+import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 
 type TrendItem = {
     topic_id: string;
@@ -27,15 +29,10 @@ export default function TrendsPage() {
 
     return (
         <div className="space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                    Trends Analytics
-                </h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    Real trends computed from curated/staged tables when available, with safe
-                    fallbacks.
-                </p>
-            </div>
+            <AdminPageHeader
+                title="Trends Analytics"
+                description="Real trends computed from curated/staged tables when available, with safe fallbacks."
+            />
 
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
                 <div className="flex items-center justify-between">

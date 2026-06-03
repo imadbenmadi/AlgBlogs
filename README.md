@@ -23,11 +23,11 @@ Full setup guide: [explanation_md/02_developer_setup.md](explanation_md/02_devel
 
 ## Documentation
 
-| File | Description |
-|---|---|
-| [explanation_md/01_architecture_and_overview.md](explanation_md/01_architecture_and_overview.md) | System architecture, AWS components, costs |
-| [explanation_md/02_developer_setup.md](explanation_md/02_developer_setup.md) | Dev container setup, aliases, DB restore, git workflow |
-| [explanation_md/03_cicd_and_deployment.md](explanation_md/03_cicd_and_deployment.md) | CI/CD pipelines, Terraform, backup/restore, monitoring |
+| File                                                                                             | Description                                            |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| [explanation_md/01_architecture_and_overview.md](explanation_md/01_architecture_and_overview.md) | System architecture, AWS components, costs             |
+| [explanation_md/02_developer_setup.md](explanation_md/02_developer_setup.md)                     | Dev container setup, aliases, DB restore, git workflow |
+| [explanation_md/03_cicd_and_deployment.md](explanation_md/03_cicd_and_deployment.md)             | CI/CD pipelines, Terraform, backup/restore, monitoring |
 
 ---
 
@@ -61,17 +61,16 @@ RAW (Bronze)          STAGED (Silver)        CURATED (Gold)
 └── manual_events     └── manual_events_...  └── community_health_daily
 ```
 
-
 ### Technology Stack
 
--   **Cloud Provider**: AWS (S3, Glue, IAM)
--   **Processing**: Apache Spark on Databricks
--   **Table Format**: Apache Iceberg with Glue Catalog
--   **Orchestration**: Apache Airflow
--   **API**: FastAPI with PySpark backend
--   **ML/AI**: Transformers, PyTorch
--   **Data Quality**: Spark-based validator (Great Expectations suites are reference artifacts)
--   **IaC**: Terraform
+- **Cloud Provider**: AWS (S3, Glue, IAM)
+- **Processing**: Apache Spark on Databricks
+- **Table Format**: Apache Iceberg with Glue Catalog
+- **Orchestration**: Apache Airflow
+- **API**: FastAPI with PySpark backend
+- **ML/AI**: Transformers, PyTorch
+- **Data Quality**: Spark-based validator (Great Expectations suites are reference artifacts)
+- **IaC**: Terraform
 
 ## Repository Structure
 
@@ -109,10 +108,10 @@ AlgBlogs/
 
 ### Prerequisites
 
--   AWS Account with appropriate permissions
--   Databricks workspace
--   Python 3.10+
--   Terraform 1.0+
+- AWS Account with appropriate permissions
+- Databricks workspace
+- Python 3.10+
+- Terraform 1.0+
 
 ### Local Dev (API + Both UIs)
 
@@ -131,8 +130,8 @@ run the FastAPI backend and both Next.js apps locally (without the full cloud st
 
 This repo uses a single env file at the repo root:
 
--   Copy `.env.example` → `.env`
--   `run_all.ps1` loads `.env` automatically for API + both UIs
+- Copy `.env.example` → `.env`
+- `run_all.ps1` loads `.env` automatically for API + both UIs
 
 ### 1. Infrastructure Setup
 
@@ -229,31 +228,26 @@ The default schedule is configured in the Airflow DAG as `*/10 * * * *`.
 If you want a true daily run (e.g. 2 AM), change `schedule_interval` in the DAG.
 
 1. **Raw to Staged** (30 min)
-
     - Schema enforcement
     - Deduplication
     - Timestamp normalization
     - Wilaya enrichment
 
 2. **Enrichment** (45 min)
-
     - Emotion classification (ML)
     - Topic normalization
 
 3. **Curated Products** (30 min, parallel)
-
     - Trend intelligence
     - Emotion analytics
     - Content moderation
     - Community health KPIs
 
 4. **Feed Generation** (15 min)
-
     - Multi-factor scoring
     - Segment-based ranking
 
 5. **Data Quality** (15 min)
-
     - Data quality checks (custom validator; GE suites live in `data_quality/expectations`)
     - DQ report generation
 
@@ -265,15 +259,15 @@ If you want a true daily run (e.g. 2 AM), change `schedule_interval` in the DAG.
 
 ### User Endpoints
 
--   `GET /feed?user_id={id}` - Personalized feed
--   `GET /trends?wilaya_id={id}` - Trending topics
+- `GET /feed?user_id={id}` - Personalized feed
+- `GET /trends?wilaya_id={id}` - Trending topics
 
 ### Admin Endpoints
 
--   `GET /admin/pipelines/runs` - Pipeline execution history
--   `POST /admin/pipelines/run` - Trigger pipeline
--   `POST /admin/events` - Create manual event
--   `GET /admin/moderation/queue` - Moderation queue
+- `GET /admin/pipelines/runs` - Pipeline execution history
+- `POST /admin/pipelines/run` - Trigger pipeline
+- `POST /admin/events` - Create manual event
+- `GET /admin/moderation/queue` - Moderation queue
 
 **API Documentation**: http://localhost:8000/docs
 
@@ -281,17 +275,16 @@ If you want a true daily run (e.g. 2 AM), change `schedule_interval` in the DAG.
 
 Data quality checks run automatically as part of the pipeline:
 
--   **Staged Layer**:
+- **Staged Layer**:
+    - Null checks
+    - Wilaya ID validation (1-58)
+    - Duplicate detection
+    - Event type validation
 
-    -   Null checks
-    -   Wilaya ID validation (1-58)
-    -   Duplicate detection
-    -   Event type validation
-
--   **Curated Layer**:
-    -   Trend score ranges
-    -   Completeness checks
-    -   Referential integrity
+- **Curated Layer**:
+    - Trend score ranges
+    - Completeness checks
+    - Referential integrity
 
 Failed checks generate reports in `s3://algblogs-lakehouse-prod/dq-reports/`
 
@@ -299,49 +292,49 @@ Failed checks generate reports in `s3://algblogs-lakehouse-prod/dq-reports/`
 
 ### Key Metrics
 
--   Pipeline success rate
--   Data quality pass rate
--   Processing duration
--   API latency
--   Data volume
+- Pipeline success rate
+- Data quality pass rate
+- Processing duration
+- API latency
+- Data volume
 
 ### Dashboards
 
--   Airflow UI: http://localhost:8080
--   Databricks Jobs: https://<workspace>.databricks.com/jobs
--   API Docs: http://localhost:8000/docs
+- Airflow UI: http://localhost:8080
+- Databricks Jobs: https://<workspace>.databricks.com/jobs
+- API Docs: http://localhost:8000/docs
 
 ## Cost Analysis
 
 ### Current Scale (10K posts/day)
 
--   **Monthly Cost**: $565/month (optimized)
--   **Annual Cost**: $6,780/year
+- **Monthly Cost**: $565/month (optimized)
+- **Annual Cost**: $6,780/year
 
 ### Projected Scale (100K posts/day)
 
--   **Monthly Cost**: $3,100/month
--   **Annual Cost**: $37,200/year
+- **Monthly Cost**: $3,100/month
+- **Annual Cost**: $37,200/year
 
 See [docs/costs.md](docs/costs.md) for detailed analysis.
 
 ## Security
 
--   **Encryption**: AES-256 at rest, TLS 1.2+ in transit
--   **Access Control**: IAM role-based access
--   **Secrets**: AWS Secrets Manager + Databricks Secrets
--   **Auditing**: Comprehensive audit logging
--   **Compliance**: GDPR-ready data handling
+- **Encryption**: AES-256 at rest, TLS 1.2+ in transit
+- **Access Control**: IAM role-based access
+- **Secrets**: AWS Secrets Manager + Databricks Secrets
+- **Auditing**: Comprehensive audit logging
+- **Compliance**: GDPR-ready data handling
 
 See [docs/security.md](docs/security.md) for details.
 
 ## Documentation
 
--   [Architecture](docs/architecture.md) - System architecture and design
--   [Operational Runbook](docs/runbook.md) - Day-to-day operations
--   [Data Lineage](docs/data_lineage.md) - Data flow and transformations
--   [Security](docs/security.md) - Security controls and compliance
--   [Cost Analysis](docs/costs.md) - Cost breakdown and optimization
+- [Architecture](docs/architecture.md) - System architecture and design
+- [Operational Runbook](docs/runbook.md) - Day-to-day operations
+- [Data Lineage](docs/data_lineage.md) - Data flow and transformations
+- [Security](docs/security.md) - Security controls and compliance
+- [Cost Analysis](docs/costs.md) - Cost breakdown and optimization
 
 ## Development
 
@@ -362,9 +355,9 @@ pytest tests/
 
 ### Code Style
 
--   Python: PEP 8
--   SQL: Standard SQL formatting
--   Documentation: Markdown
+- Python: PEP 8
+- SQL: Standard SQL formatting
+- Documentation: Markdown
 
 ## Contributing
 
@@ -411,31 +404,31 @@ See [docs/runbook.md](docs/runbook.md) for detailed troubleshooting.
 
 ### Phase 1 (Q1 2024)
 
--   [x] Infrastructure setup
--   [x] Core pipelines
--   [x] Data quality framework
--   [x] Basic API
+- [x] Infrastructure setup
+- [x] Core pipelines
+- [x] Data quality framework
+- [x] Basic API
 
 ### Phase 2 (Q2 2024)
 
--   [x] Admin dashboard
--   [ ] Real-time streaming
--   [ ] Advanced ML models
--   [ ] Mobile API
+- [x] Admin dashboard
+- [ ] Real-time streaming
+- [ ] Advanced ML models
+- [ ] Mobile API
 
 ### Phase 3 (Q3 2024)
 
--   [ ] Multi-region deployment
--   [ ] GraphQL API
--   [ ] Advanced analytics
--   [ ] Data marketplace
+- [ ] Multi-region deployment
+- [ ] GraphQL API
+- [ ] Advanced analytics
+- [ ] Data marketplace
 
 ### Phase 4 (Q4 2024)
 
--   [ ] Data mesh architecture
--   [ ] Self-service platform
--   [ ] Advanced AI features
--   [ ] Global expansion
+- [ ] Data mesh architecture
+- [ ] Self-service platform
+- [ ] Advanced AI features
+- [ ] Global expansion
 
 ## License
 
@@ -443,12 +436,12 @@ Copyright © 2024 AlgBlogs. All rights reserved.
 
 ## Support
 
--   **Email**: data-platform@algblogs.com
--   **Slack**: #data-engineering
--   **Documentation**: https://docs.algblogs.com
+- **Email**: data-platform@algblogs.com
+- **Slack**: #data-engineering
+- **Documentation**: https://docs.algblogs.com
 
 ## Acknowledgments
 
--   Apache Spark and Iceberg communities
--   Databricks for platform support
--   Algeria tech community
+- Apache Spark and Iceberg communities
+- Databricks for platform support
+- Algeria tech community

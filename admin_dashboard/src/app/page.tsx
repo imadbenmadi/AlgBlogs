@@ -1,16 +1,13 @@
 import { DashboardOverview } from '@/components/dashboard/DashboardOverview';
+import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 
 export default function Home() {
     return (
-        <div>
-            <div className="mb-8">
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                    Dashboard Overview
-                </h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    Monitor platform health, pipelines, and key metrics
-                </p>
-            </div>
+        <div className="space-y-6">
+            <AdminPageHeader
+                title="Dashboard Overview"
+                description="Monitor platform health, pipelines, and key metrics"
+            />
 
             <DashboardOverview />
         </div>

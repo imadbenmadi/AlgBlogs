@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { adminApi } from '@/lib/api';
+import { AdminCard } from '@/components/ui/AdminCard';
+import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 
 type FeaturedPostItem = {
     post_id: string;
@@ -55,13 +57,10 @@ export default function FeaturedPostsPage() {
 
     return (
         <div className="space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Featured Posts</h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    Admin-curated posts pinned/boosted in the feed (similar to manual trend
-                    influence).
-                </p>
-            </div>
+            <AdminPageHeader
+                title="Featured Posts"
+                description="Admin-curated posts pinned/boosted in the feed (similar to manual trend influence)."
+            />
 
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
                 <h2 className="text-lg font-semibold text-gray-900 dark:text-white">

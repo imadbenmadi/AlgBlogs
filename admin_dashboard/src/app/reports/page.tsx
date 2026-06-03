@@ -1,7 +1,12 @@
-'use client';
+﻿'use client';
 
 import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '@/lib/api';
+import { StatCard } from '@/components/ui/StatCard';
+import { DataTable } from '@/components/ui/DataTable';
+import { AdminCard } from '@/components/ui/AdminCard';
+import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 
 type LoginItem = {
     id: string;
@@ -42,75 +47,65 @@ export default function ReportsPage() {
 
     return (
         <div className="space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Reports</h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    Admin login history and security overview.
-                </p>
-            </div>
+            <AdminPageHeader
+                title="Reports"
+                description="Admin login history and security overview."
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
-                    <div className="text-sm text-gray-500 dark:text-gray-400">Total attempts</div>
-                    <div className="text-2xl font-semibold text-gray-900 dark:text-white">
-                        {analysisQuery.data?.total_attempts ?? '—'}
-                    </div>
-                </div>
-                <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
-                    <div className="text-sm text-gray-500 dark:text-gray-400">Successful</div>
-                    <div className="text-2xl font-semibold text-gray-900 dark:text-white">
-                        {analysisQuery.data?.successful_attempts ?? '—'}
-                    </div>
-                </div>
-                <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
-                    <div className="text-sm text-gray-500 dark:text-gray-400">Failed</div>
-                    <div className="text-2xl font-semibold text-gray-900 dark:text-white">
-                        {analysisQuery.data?.failed_attempts ?? '—'}
-                    </div>
-                </div>
+                <StatCard label="Total attempts" value={analysisQuery.data?.total_attempts} />
+                <StatCard
+                    label="Successful"
+                    value={analysisQuery.data?.successful_attempts}
+                    valueClass="text-green-600 dark:text-green-400"
+                />
+                <StatCard
+                    label="Failed"
+                    value={analysisQuery.data?.failed_attempts}
+                    valueClass={
+                        (analysisQuery.data?.failed_attempts ?? 0) > 0
+                            ? 'text-red-600 dark:text-red-400'
+                            : undefined
+                    }
+                />
             </div>
 
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-                    Recent admin logins
-                </h2>
-
-                {historyQuery.isLoading ? (
-                    <p className="mt-4 text-gray-600 dark:text-gray-400">Loading...</p>
-                ) : historyQuery.isError ? (
-                    <p className="mt-4 text-red-600">Failed to load login history.</p>
-                ) : (
-                    <div className="mt-4 overflow-x-auto">
-                        <table className="min-w-full text-sm">
-                            <thead>
-                                <tr className="text-left text-gray-600 dark:text-gray-400">
-                                    <th className="py-2 pr-4">Time</th>
-                                    <th className="py-2 pr-4">Email</th>
-                                    <th className="py-2 pr-4">IP</th>
-                                    <th className="py-2 pr-4">Result</th>
-                                </tr>
-                            </thead>
-                            <tbody className="text-gray-800 dark:text-gray-200">
-                                {(historyQuery.data || []).map((row) => (
-                                    <tr
-                                        key={row.id}
-                                        className="border-t border-gray-200 dark:border-gray-700"
-                                    >
-                                        <td className="py-2 pr-4 whitespace-nowrap">
-                                            {new Date(row.created_at).toLocaleString()}
-                                        </td>
-                                        <td className="py-2 pr-4">{row.admin_email}</td>
-                                        <td className="py-2 pr-4">{row.ip || '—'}</td>
-                                        <td className="py-2 pr-4">
-                                            {row.success ? 'SUCCESS' : 'FAIL'}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </div>
+            <AdminCard title="Recent admin logins">
+                <DataTable
+                    columns={[
+                        {
+                            key: 'created_at',
+                            header: 'Time',
+                            render: (r) => (
+                                <span className="whitespace-nowrap">
+                                    {new Date(r.created_at).toLocaleString()}
+                                </span>
+                            ),
+                        },
+                        { key: 'admin_email', header: 'Email' },
+                        {
+                            key: 'ip',
+                            header: 'IP',
+                            render: (r) => <span>{r.ip || 'â€”'}</span>,
+                        },
+                        {
+                            key: 'success',
+                            header: 'Result',
+                            render: (r) => (
+                                <StatusBadge
+                                    label={r.success ? 'SUCCESS' : 'FAIL'}
+                                    variant={r.success ? 'success' : 'danger'}
+                                />
+                            ),
+                        },
+                    ]}
+                    rows={historyQuery.data || []}
+                    rowKey={(r) => r.id}
+                    isLoading={historyQuery.isLoading}
+                    isError={historyQuery.isError}
+                    emptyMessage="No login history yet."
+                />
+            </AdminCard>
         </div>
     );
 }

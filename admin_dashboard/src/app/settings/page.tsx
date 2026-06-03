@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '@/lib/api';
 import { useRouter } from 'next/navigation';
+import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 
 export default function SettingsPage() {
     const router = useRouter();
@@ -31,12 +32,10 @@ export default function SettingsPage() {
 
     return (
         <div className="space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Settings</h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    Environment-based configuration and admin session.
-                </p>
-            </div>
+            <AdminPageHeader
+                title="Settings"
+                description="Environment-based configuration and admin session."
+            />
 
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
                 <h2 className="text-lg font-semibold text-gray-900 dark:text-white">

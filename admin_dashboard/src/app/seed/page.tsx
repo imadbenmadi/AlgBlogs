@@ -1,14 +1,13 @@
 import { DataSeeder } from '@/components/seed/DataSeeder';
+import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 
 export default function SeedPage() {
     return (
-        <div>
-            <div className="mb-8">
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Data Seeding</h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    Generate random test data for the platform
-                </p>
-            </div>
+        <div className="space-y-6">
+            <AdminPageHeader
+                title="Data Seeding"
+                description="Generate random test data for the platform"
+            />
 
             <DataSeeder />
         </div>

@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '@/lib/api';
+import { AdminCard } from '@/components/ui/AdminCard';
+import { AdminPageHeader } from '@/components/ui/AdminPageHeader';
 
 type EmotionRow = {
     date: string;
@@ -41,16 +43,11 @@ export default function EmotionAnalyticsPage() {
 
     return (
         <div className="space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                    Emotion Analytics
-                </h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-2">
-                    Daily topic emotion distribution from curated enrichment.
-                </p>
-            </div>
-
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+            <AdminPageHeader
+                title="Emotion Analytics"
+                description="Daily topic emotion distribution from curated enrichment."
+            />
+            <AdminCard>
                 <div className="flex flex-col sm:flex-row sm:items-end gap-4 justify-between">
                     <div>
                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -130,7 +127,7 @@ export default function EmotionAnalyticsPage() {
                         </table>
                     </div>
                 )}
-            </div>
+            </AdminCard>
         </div>
     );
 }
