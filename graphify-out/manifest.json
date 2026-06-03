@@ -1,0 +1,987 @@
+{
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\run_all.ps1": {
+    "mtime": 1768385020.924878,
+    "ast_hash": "1575bb94ea690b1f0e9752c56551a998",
+    "semantic_hash": "1575bb94ea690b1f0e9752c56551a998"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\run_prod.ps1": {
+    "mtime": 1768385020.9254248,
+    "ast_hash": "d761f050e6b232b0cdb0b1d855bcb9fc",
+    "semantic_hash": "d761f050e6b232b0cdb0b1d855bcb9fc"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\stop_all.ps1": {
+    "mtime": 1768385020.9531384,
+    "ast_hash": "47bf1ce8900571db63a98be162524837",
+    "semantic_hash": "47bf1ce8900571db63a98be162524837"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\.claude\\settings.local.json": {
+    "mtime": 1780238959.0016346,
+    "ast_hash": "384605f9e6c33ee10d61c314a92b39ff",
+    "semantic_hash": "384605f9e6c33ee10d61c314a92b39ff"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\next-env.d.ts": {
+    "mtime": 1767918369.117063,
+    "ast_hash": "da547da2ebeb322abd0257ae82d0f1bf",
+    "semantic_hash": "da547da2ebeb322abd0257ae82d0f1bf"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\next.config.js": {
+    "mtime": 1768385020.8407288,
+    "ast_hash": "705879b8706f022432663f06af61d094",
+    "semantic_hash": "705879b8706f022432663f06af61d094"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\package.json": {
+    "mtime": 1768385020.841683,
+    "ast_hash": "212dc2d2e12104e311ec45cab6f75948",
+    "semantic_hash": "212dc2d2e12104e311ec45cab6f75948"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\postcss.config.js": {
+    "mtime": 1768385020.8426971,
+    "ast_hash": "9c7a1a47dd94cfd3111f50f1d3b7ede6",
+    "semantic_hash": "9c7a1a47dd94cfd3111f50f1d3b7ede6"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\tailwind.config.ts": {
+    "mtime": 1768385020.8710685,
+    "ast_hash": "2b25cef4fe2fab8cd33875d2c5416e57",
+    "semantic_hash": "2b25cef4fe2fab8cd33875d2c5416e57"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\tsconfig.json": {
+    "mtime": 1768385020.8720672,
+    "ast_hash": "76d86dca8a171d0860385c68f750cb69",
+    "semantic_hash": "76d86dca8a171d0860385c68f750cb69"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\layout.tsx": {
+    "mtime": 1768385020.8513033,
+    "ast_hash": "da3ca9270264a6f797797eb117a19546",
+    "semantic_hash": "da3ca9270264a6f797797eb117a19546"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\page.tsx": {
+    "mtime": 1780237271.9057744,
+    "ast_hash": "e16cd8c2dfc8c4907c0a896e1f023f6a",
+    "semantic_hash": "e16cd8c2dfc8c4907c0a896e1f023f6a"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\analytics\\page.tsx": {
+    "mtime": 1780237271.8910813,
+    "ast_hash": "ce007156dcc011fd8d33ff860f7c522c",
+    "semantic_hash": "ce007156dcc011fd8d33ff860f7c522c"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\automod\\page.tsx": {
+    "mtime": 1780237271.8930821,
+    "ast_hash": "49f932cdc1fa7729fb39df6058ba5787",
+    "semantic_hash": "49f932cdc1fa7729fb39df6058ba5787"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\community-health\\page.tsx": {
+    "mtime": 1780237271.8956125,
+    "ast_hash": "d6967e37b51ac51414c9bab33c9684e7",
+    "semantic_hash": "d6967e37b51ac51414c9bab33c9684e7"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\dq\\page.tsx": {
+    "mtime": 1780237271.8975077,
+    "ast_hash": "dc0554ad78f3355534367cac97aa7523",
+    "semantic_hash": "dc0554ad78f3355534367cac97aa7523"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\emotion\\page.tsx": {
+    "mtime": 1780237271.8975077,
+    "ast_hash": "48ee5e9ba6e34b2e38064878564c1cb5",
+    "semantic_hash": "48ee5e9ba6e34b2e38064878564c1cb5"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\events\\page.tsx": {
+    "mtime": 1768385020.8485067,
+    "ast_hash": "b1eaa4939de2da4a12dc872d1b07b3fc",
+    "semantic_hash": "b1eaa4939de2da4a12dc872d1b07b3fc"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\featured\\page.tsx": {
+    "mtime": 1780237271.899014,
+    "ast_hash": "9edfe3d5725bc0951bdcc1985e72e51b",
+    "semantic_hash": "9edfe3d5725bc0951bdcc1985e72e51b"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\feed-preview\\page.tsx": {
+    "mtime": 1780237271.901023,
+    "ast_hash": "c6337fe6f17e90fc9b510dfc064601ce",
+    "semantic_hash": "c6337fe6f17e90fc9b510dfc064601ce"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\login\\LoginClient.tsx": {
+    "mtime": 1780237271.9030511,
+    "ast_hash": "53ef7ae8e6297b5dad0b6ab9462101a6",
+    "semantic_hash": "53ef7ae8e6297b5dad0b6ab9462101a6"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\login\\page.tsx": {
+    "mtime": 1768385020.852819,
+    "ast_hash": "e193874ed71492fad6f4adb4dae709d3",
+    "semantic_hash": "e193874ed71492fad6f4adb4dae709d3"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\moderation\\page.tsx": {
+    "mtime": 1780237271.9040582,
+    "ast_hash": "b9c4748b4cd271ab0e354afb79de269e",
+    "semantic_hash": "b9c4748b4cd271ab0e354afb79de269e"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\pipelines\\page.tsx": {
+    "mtime": 1768385020.8582668,
+    "ast_hash": "3484219ed3a7a30405360fd12fb86135",
+    "semantic_hash": "3484219ed3a7a30405360fd12fb86135"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\pipelines\\[pipelineId]\\page.tsx": {
+    "mtime": 1768385020.8546143,
+    "ast_hash": "9747bc8ac039a7b0d350650db22a186d",
+    "semantic_hash": "9747bc8ac039a7b0d350650db22a186d"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\pipelines\\[pipelineId]\\runs\\[runId]\\page.tsx": {
+    "mtime": 1768385020.8568375,
+    "ast_hash": "9b3c3187b4e4f9ccd070d19268f9b7e1",
+    "semantic_hash": "9b3c3187b4e4f9ccd070d19268f9b7e1"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\pipelines\\[pipelineId]\\runs\\[runId]\\tasks\\[taskId]\\page.tsx": {
+    "mtime": 1768385020.8568375,
+    "ast_hash": "5c618c29cb9ab6a688dc41985e73f35d",
+    "semantic_hash": "5c618c29cb9ab6a688dc41985e73f35d"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\posts\\page.tsx": {
+    "mtime": 1780237271.907307,
+    "ast_hash": "0a2f26a5cc83e2a6bf45f0f7c2ef2642",
+    "semantic_hash": "0a2f26a5cc83e2a6bf45f0f7c2ef2642"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\reports\\page.tsx": {
+    "mtime": 1780237271.9083273,
+    "ast_hash": "2a2be0fa323e54f4cfc3551aeba0a981",
+    "semantic_hash": "2a2be0fa323e54f4cfc3551aeba0a981"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\seed\\page.tsx": {
+    "mtime": 1780237271.9093292,
+    "ast_hash": "1fe5212b848b5eafe4711a0328ec780e",
+    "semantic_hash": "1fe5212b848b5eafe4711a0328ec780e"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\settings\\page.tsx": {
+    "mtime": 1780237271.911835,
+    "ast_hash": "b0800d2b57e7dbb729eada1aa57eaa2d",
+    "semantic_hash": "b0800d2b57e7dbb729eada1aa57eaa2d"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\trends\\page.tsx": {
+    "mtime": 1780237271.9128463,
+    "ast_hash": "f745b09ddadd3373792b4d1cf9604c40",
+    "semantic_hash": "f745b09ddadd3373792b4d1cf9604c40"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\app\\users\\page.tsx": {
+    "mtime": 1780237271.9137719,
+    "ast_hash": "4e2d7c9f16671439b269dec0417b3300",
+    "semantic_hash": "4e2d7c9f16671439b269dec0417b3300"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\components\\dashboard\\DashboardOverview.tsx": {
+    "mtime": 1768385020.8652842,
+    "ast_hash": "1143e932fa7204f2df83e1e242003477",
+    "semantic_hash": "1143e932fa7204f2df83e1e242003477"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\components\\editor\\RichTextEditor.tsx": {
+    "mtime": 1768385020.8652842,
+    "ast_hash": "7ea14438383cc139b68812ac05e85b4a",
+    "semantic_hash": "7ea14438383cc139b68812ac05e85b4a"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\components\\layout\\AppShell.tsx": {
+    "mtime": 1780237271.9147909,
+    "ast_hash": "a19b8c02d43cf33dcb73a57830c62635",
+    "semantic_hash": "a19b8c02d43cf33dcb73a57830c62635"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\components\\layout\\Sidebar.tsx": {
+    "mtime": 1768385020.8675463,
+    "ast_hash": "ce3c4d7ba08607bdd8237ae0c393fc78",
+    "semantic_hash": "ce3c4d7ba08607bdd8237ae0c393fc78"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\components\\providers\\Providers.tsx": {
+    "mtime": 1768385020.868554,
+    "ast_hash": "1337a1289b25000324e534b4fec7dbb1",
+    "semantic_hash": "1337a1289b25000324e534b4fec7dbb1"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\components\\reader\\ReadMode.tsx": {
+    "mtime": 1768385020.868554,
+    "ast_hash": "0f7790db69685245f2820864f813537c",
+    "semantic_hash": "0f7790db69685245f2820864f813537c"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\components\\seed\\DataSeeder.tsx": {
+    "mtime": 1768385020.8700595,
+    "ast_hash": "495fc7f934c237595f0f3e5b100cc2cb",
+    "semantic_hash": "495fc7f934c237595f0f3e5b100cc2cb"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\src\\types\\dompurify.d.ts": {
+    "mtime": 1768385020.8710685,
+    "ast_hash": "468e8654928492c2cc12519604811ba5",
+    "semantic_hash": "468e8654928492c2cc12519604811ba5"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\api\\data_backend.py": {
+    "mtime": 1780237271.937875,
+    "ast_hash": "31938cad8f5ffad0ca533c7495b3d7c1",
+    "semantic_hash": "31938cad8f5ffad0ca533c7495b3d7c1"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\api\\main.py": {
+    "mtime": 1780237271.9421926,
+    "ast_hash": "f11b6f82d14f299ef99e34d48ab8d238",
+    "semantic_hash": "f11b6f82d14f299ef99e34d48ab8d238"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\api\\models.py": {
+    "mtime": 1768385020.8792806,
+    "ast_hash": "65205a8840cb26c7311457c48054c01d",
+    "semantic_hash": "65205a8840cb26c7311457c48054c01d"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\api\\openapi_sweep_test.py": {
+    "mtime": 1768385020.8802829,
+    "ast_hash": "77d0d97465bd8b543b8c4e09e2e61091",
+    "semantic_hash": "77d0d97465bd8b543b8c4e09e2e61091"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\api\\pipeline_backend.py": {
+    "mtime": 1768385020.8802829,
+    "ast_hash": "179de846ef7d2a499851938dedbf7da9",
+    "semantic_hash": "179de846ef7d2a499851938dedbf7da9"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\data_quality\\expectations\\engagement_clean_suite.json": {
+    "mtime": 1768385020.8827825,
+    "ast_hash": "3c23f3a05004ce3a2bd79dfe0e330c8d",
+    "semantic_hash": "3c23f3a05004ce3a2bd79dfe0e330c8d"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\data_quality\\expectations\\posts_clean_suite.json": {
+    "mtime": 1768385020.8837972,
+    "ast_hash": "317e7ce1c1f44b4e5b0e38259607f7b6",
+    "semantic_hash": "317e7ce1c1f44b4e5b0e38259607f7b6"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\data_quality\\expectations\\topic_trends_daily_suite.json": {
+    "mtime": 1768385020.8847766,
+    "ast_hash": "58e1933ac4eebba4840f755ed25cabd5",
+    "semantic_hash": "58e1933ac4eebba4840f755ed25cabd5"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\airflow\\init_airflow.sh": {
+    "mtime": 1768385020.89441,
+    "ast_hash": "695d6ebc11cfadc7769c92101f2e1284",
+    "semantic_hash": "695d6ebc11cfadc7769c92101f2e1284"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\airflow\\dags\\backfill_pipeline.py": {
+    "mtime": 1780237271.9480104,
+    "ast_hash": "bcea43c0290865eb6214bff7f49ec324",
+    "semantic_hash": "bcea43c0290865eb6214bff7f49ec324"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\airflow\\dags\\daily_batch_pipeline.py": {
+    "mtime": 1780237271.9491565,
+    "ast_hash": "49bda804e72b7522c85891dc1ad16da0",
+    "semantic_hash": "49bda804e72b7522c85891dc1ad16da0"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\databricks\\init_cluster.sh": {
+    "mtime": 1768385020.8959246,
+    "ast_hash": "d983752326c9703fb804a236f447fbe8",
+    "semantic_hash": "d983752326c9703fb804a236f447fbe8"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\databricks\\posts_clean_submit_run_compute.json": {
+    "mtime": 1768385020.8959246,
+    "ast_hash": "9108de8d4ab855566a80f98e76efb8fd",
+    "semantic_hash": "9108de8d4ab855566a80f98e76efb8fd"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\databricks\\serverless_smoke_run.json": {
+    "mtime": 1768385020.8977108,
+    "ast_hash": "36b8cbc300c1fd0d836533da1a928f50",
+    "semantic_hash": "36b8cbc300c1fd0d836533da1a928f50"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\databricks\\serverless_smoke_run_compute.json": {
+    "mtime": 1768385020.8977108,
+    "ast_hash": "83ebbd60b35e20278ef1ffb78eaefa4b",
+    "semantic_hash": "83ebbd60b35e20278ef1ffb78eaefa4b"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\databricks\\uc_external_location_grants.json": {
+    "mtime": 1768385020.8977108,
+    "ast_hash": "df42a4591d08868a0eb4f82770fe83fb",
+    "semantic_hash": "df42a4591d08868a0eb4f82770fe83fb"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\databricks\\uc_external_location_setup.sql": {
+    "mtime": 1768385020.8987174,
+    "ast_hash": "6323f4d8bf9733accaf2461540cff055",
+    "semantic_hash": "6323f4d8bf9733accaf2461540cff055"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\databricks\\uc_external_location_setup_notebook.py": {
+    "mtime": 1768385020.8987174,
+    "ast_hash": "afb9db26f9cad27b6f201229aa48a0b2",
+    "semantic_hash": "afb9db26f9cad27b6f201229aa48a0b2"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\databricks\\uc_external_location_submit_run.json": {
+    "mtime": 1768385020.8987174,
+    "ast_hash": "c129e40b93478e413315466007df8f5d",
+    "semantic_hash": "c129e40b93478e413315466007df8f5d"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\databricks\\uc_setup_debug.py": {
+    "mtime": 1768385020.9002223,
+    "ast_hash": "5037c1affdd2e748277d3b2471980cc0",
+    "semantic_hash": "5037c1affdd2e748277d3b2471980cc0"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\databricks\\runs\\posts_clean_serverless.json": {
+    "mtime": 1768385020.896941,
+    "ast_hash": "1dbf3baaf91c65d4af6b3e03d99581f3",
+    "semantic_hash": "1dbf3baaf91c65d4af6b3e03d99581f3"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\curated\\analytics_marts.py": {
+    "mtime": 1780237271.970958,
+    "ast_hash": "7cad53b7fc91b3342e623992e5aa5020",
+    "semantic_hash": "7cad53b7fc91b3342e623992e5aa5020"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\curated\\backfill_all.py": {
+    "mtime": 1780237271.9724808,
+    "ast_hash": "437024f5c6817d6ab554b71db8358e4f",
+    "semantic_hash": "437024f5c6817d6ab554b71db8358e4f"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\curated\\community_health.py": {
+    "mtime": 1780237271.97418,
+    "ast_hash": "e30ed75868b212aea95311f2fb0b58d7",
+    "semantic_hash": "e30ed75868b212aea95311f2fb0b58d7"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\curated\\emotion.py": {
+    "mtime": 1780237271.9751916,
+    "ast_hash": "d3f31834a0dc5dcd839bd33155f41af8",
+    "semantic_hash": "d3f31834a0dc5dcd839bd33155f41af8"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\curated\\feed.py": {
+    "mtime": 1780237271.9777145,
+    "ast_hash": "5a4c68b6e1dd8bf2b362ddcef77e66d8",
+    "semantic_hash": "5a4c68b6e1dd8bf2b362ddcef77e66d8"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\curated\\moderation.py": {
+    "mtime": 1780237271.9785078,
+    "ast_hash": "9b0f6ef5abdba621ff6950fbb1913ca7",
+    "semantic_hash": "9b0f6ef5abdba621ff6950fbb1913ca7"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\curated\\trends.py": {
+    "mtime": 1780237271.980728,
+    "ast_hash": "951c101b7c351982498d10639da6907c",
+    "semantic_hash": "951c101b7c351982498d10639da6907c"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\data_quality\\main.py": {
+    "mtime": 1780237271.980728,
+    "ast_hash": "749269cac4a387d69a28a4ed0ffabbea",
+    "semantic_hash": "749269cac4a387d69a28a4ed0ffabbea"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\enrichment\\emotion_classification.py": {
+    "mtime": 1780237271.982813,
+    "ast_hash": "931e1c8efe4711e872c40cea114960fb",
+    "semantic_hash": "931e1c8efe4711e872c40cea114960fb"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\enrichment\\main.py": {
+    "mtime": 1780237271.983822,
+    "ast_hash": "7b406556843ba01f9503dfa433d3fd17",
+    "semantic_hash": "7b406556843ba01f9503dfa433d3fd17"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\enrichment\\topic_normalization.py": {
+    "mtime": 1780237271.983822,
+    "ast_hash": "8857a5e09fa8a787b7aad41f09a39a20",
+    "semantic_hash": "8857a5e09fa8a787b7aad41f09a39a20"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\metadata\\main.py": {
+    "mtime": 1780237271.9853306,
+    "ast_hash": "02704ab7c5bd3218e6a7f39981806b41",
+    "semantic_hash": "02704ab7c5bd3218e6a7f39981806b41"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\raw_to_staged\\analytics_events_clean.py": {
+    "mtime": 1780237271.9871156,
+    "ast_hash": "0c026622529afc317ce8b343169406e6",
+    "semantic_hash": "0c026622529afc317ce8b343169406e6"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\raw_to_staged\\comments_clean.py": {
+    "mtime": 1780237271.9881253,
+    "ast_hash": "c21cc604683e26948c2a22f12eb2c410",
+    "semantic_hash": "c21cc604683e26948c2a22f12eb2c410"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\raw_to_staged\\engagement_clean.py": {
+    "mtime": 1780237271.9881253,
+    "ast_hash": "39e2e96058ba0e7c971f21a9d4b11129",
+    "semantic_hash": "39e2e96058ba0e7c971f21a9d4b11129"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\raw_to_staged\\main.py": {
+    "mtime": 1780237271.9896343,
+    "ast_hash": "69eeaafaf16e21c6b4faebf4856af813",
+    "semantic_hash": "69eeaafaf16e21c6b4faebf4856af813"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\raw_to_staged\\manual_events_clean.py": {
+    "mtime": 1780237271.9914246,
+    "ast_hash": "a2127654e3791b8e27451728b635c591",
+    "semantic_hash": "a2127654e3791b8e27451728b635c591"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\raw_to_staged\\posts_clean.py": {
+    "mtime": 1780237271.9924328,
+    "ast_hash": "633cc63771dba2c2e6fdf5a1b54c9b90",
+    "semantic_hash": "633cc63771dba2c2e6fdf5a1b54c9b90"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\utils\\data_quality.py": {
+    "mtime": 1768385020.9208448,
+    "ast_hash": "52a291620807c26ed794685c3f45e0e1",
+    "semantic_hash": "52a291620807c26ed794685c3f45e0e1"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\utils\\metadata.py": {
+    "mtime": 1780237271.9939442,
+    "ast_hash": "67070e27fdfaa2b0062904051585503e",
+    "semantic_hash": "67070e27fdfaa2b0062904051585503e"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\utils\\spark_utils.py": {
+    "mtime": 1768385020.9224708,
+    "ast_hash": "3f995bc1be2897e9d829f134f2e048b9",
+    "semantic_hash": "3f995bc1be2897e9d829f134f2e048b9"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\utils\\__init__.py": {
+    "mtime": 1768385020.920306,
+    "ast_hash": "bfe7cb3e8169c01928fe868b5f3e2f69",
+    "semantic_hash": "bfe7cb3e8169c01928fe868b5f3e2f69"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\curated\\analytics_marts_schema.py": {
+    "mtime": 1768385020.9292397,
+    "ast_hash": "3193959ad433a4ad9849d2d907124420",
+    "semantic_hash": "3193959ad433a4ad9849d2d907124420"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\curated\\community_health_daily_schema.py": {
+    "mtime": 1768385020.9303055,
+    "ast_hash": "eacc1185e8204420f1cc44392d0308d9",
+    "semantic_hash": "eacc1185e8204420f1cc44392d0308d9"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\curated\\feed_candidates_daily_schema.py": {
+    "mtime": 1768385020.9313166,
+    "ast_hash": "2095973a0922a5fe850ad5293b7b13fd",
+    "semantic_hash": "2095973a0922a5fe850ad5293b7b13fd"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\curated\\moderation_flags_schema.py": {
+    "mtime": 1768385020.931883,
+    "ast_hash": "c7300e04537eb597c02ea023f12e06e0",
+    "semantic_hash": "c7300e04537eb597c02ea023f12e06e0"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\curated\\pipeline_runs_schema.py": {
+    "mtime": 1768385020.9324577,
+    "ast_hash": "5e40493beb0123f5fba424ef11781f2e",
+    "semantic_hash": "5e40493beb0123f5fba424ef11781f2e"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\curated\\topic_emotion_daily_schema.py": {
+    "mtime": 1768385020.9334342,
+    "ast_hash": "fda8112496a1ae4a03ec61ad740edfa2",
+    "semantic_hash": "fda8112496a1ae4a03ec61ad740edfa2"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\curated\\topic_trends_daily_schema.py": {
+    "mtime": 1768385020.9340134,
+    "ast_hash": "27eff575f822ee24aac2a6c2fe6e28b0",
+    "semantic_hash": "27eff575f822ee24aac2a6c2fe6e28b0"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\curated\\__init__.py": {
+    "mtime": 1768385020.9286952,
+    "ast_hash": "ab3049c0d8362b5000c579fcc5697f8d",
+    "semantic_hash": "ab3049c0d8362b5000c579fcc5697f8d"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\enriched\\comments_enriched_schema.py": {
+    "mtime": 1768385020.9356596,
+    "ast_hash": "49e7b7f6102807556690573bb407fa56",
+    "semantic_hash": "49e7b7f6102807556690573bb407fa56"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\enriched\\posts_enriched_schema.py": {
+    "mtime": 1768385020.9362197,
+    "ast_hash": "ba5cdc755ae075308d9f9267cc4bd88b",
+    "semantic_hash": "ba5cdc755ae075308d9f9267cc4bd88b"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\enriched\\__init__.py": {
+    "mtime": 1768385020.9350903,
+    "ast_hash": "8d6ba4b2920b9eea6a628ffecabbdef4",
+    "semantic_hash": "8d6ba4b2920b9eea6a628ffecabbdef4"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\raw\\analytics_events_raw_schema.py": {
+    "mtime": 1768385020.9379165,
+    "ast_hash": "7ee99be2320f14670c684f5bbbd894eb",
+    "semantic_hash": "7ee99be2320f14670c684f5bbbd894eb"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\raw\\comments_raw_schema.py": {
+    "mtime": 1768385020.9384615,
+    "ast_hash": "69007df90686861a21c6224f4bb5fb32",
+    "semantic_hash": "69007df90686861a21c6224f4bb5fb32"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\raw\\engagement_events_raw_schema.py": {
+    "mtime": 1768385020.9395614,
+    "ast_hash": "70ecba7b7d8cd6cfa2522e12475cd130",
+    "semantic_hash": "70ecba7b7d8cd6cfa2522e12475cd130"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\raw\\manual_events_raw_schema.py": {
+    "mtime": 1768385020.9402916,
+    "ast_hash": "53368c81715ee6d3b3c0a6a0d1d2e133",
+    "semantic_hash": "53368c81715ee6d3b3c0a6a0d1d2e133"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\raw\\posts_raw_schema.py": {
+    "mtime": 1768385020.940841,
+    "ast_hash": "1473235b7b4c62efa3043882ee33baac",
+    "semantic_hash": "1473235b7b4c62efa3043882ee33baac"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\raw\\__init__.py": {
+    "mtime": 1768385020.9373946,
+    "ast_hash": "d33db8e04ee00c6c5562c28a9838c8a8",
+    "semantic_hash": "d33db8e04ee00c6c5562c28a9838c8a8"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\staged\\analytics_events_clean_schema.py": {
+    "mtime": 1768385020.9424984,
+    "ast_hash": "cf5a840815844723f981268664db4f3d",
+    "semantic_hash": "cf5a840815844723f981268664db4f3d"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\staged\\comments_clean_schema.py": {
+    "mtime": 1768385020.9424984,
+    "ast_hash": "f1a32b8781019c10093261dc7dd574df",
+    "semantic_hash": "f1a32b8781019c10093261dc7dd574df"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\staged\\engagement_clean_schema.py": {
+    "mtime": 1768385020.9446232,
+    "ast_hash": "db969ce8c05bb8c0cf2c84238aa63950",
+    "semantic_hash": "db969ce8c05bb8c0cf2c84238aa63950"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\staged\\manual_events_clean_schema.py": {
+    "mtime": 1768385020.945854,
+    "ast_hash": "292d4ad0a2492fa68166b55f0f598f22",
+    "semantic_hash": "292d4ad0a2492fa68166b55f0f598f22"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\staged\\posts_clean_schema.py": {
+    "mtime": 1768385020.9463606,
+    "ast_hash": "df1b300ef9a0fca846df8163655c7ccf",
+    "semantic_hash": "df1b300ef9a0fca846df8163655c7ccf"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\staged\\__init__.py": {
+    "mtime": 1768385020.9414022,
+    "ast_hash": "d0e287587953fd7a0ed5f94c3c11c292",
+    "semantic_hash": "d0e287587953fd7a0ed5f94c3c11c292"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\scripts\\bootstrap_admin.ps1": {
+    "mtime": 1768385020.9478772,
+    "ast_hash": "0f24bcd10c3ab736845cc1b6510d6acd",
+    "semantic_hash": "0f24bcd10c3ab736845cc1b6510d6acd"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\scripts\\bootstrap_aws.sh": {
+    "mtime": 1780238503.0805626,
+    "ast_hash": "b40fdd3842977ac11a5043e32c078d2b",
+    "semantic_hash": "b40fdd3842977ac11a5043e32c078d2b"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\scripts\\load_env.ps1": {
+    "mtime": 1768385020.9478772,
+    "ast_hash": "adf26fe94118bc731ba6a4885078c8a2",
+    "semantic_hash": "adf26fe94118bc731ba6a4885078c8a2"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\scripts\\reset_all.ps1": {
+    "mtime": 1768385020.9496067,
+    "ast_hash": "74cd405d24c92112811704f5e22d48ef",
+    "semantic_hash": "74cd405d24c92112811704f5e22d48ef"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\scripts\\seed_demo_data.ps1": {
+    "mtime": 1768385020.950617,
+    "ast_hash": "b3b1637b46bd36d9160988ad38260769",
+    "semantic_hash": "b3b1637b46bd36d9160988ad38260769"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\tools\\check_endpoints.py": {
+    "mtime": 1768385020.9549346,
+    "ast_hash": "ed4c1406888b3d1964796c6e17584f42",
+    "semantic_hash": "ed4c1406888b3d1964796c6e17584f42"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\.eslintrc.json": {
+    "mtime": 1768385020.9549346,
+    "ast_hash": "66927172ad4b7feea5e80c6fe3b5022c",
+    "semantic_hash": "66927172ad4b7feea5e80c6fe3b5022c"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\next-env.d.ts": {
+    "mtime": 1767918369.15963,
+    "ast_hash": "da547da2ebeb322abd0257ae82d0f1bf",
+    "semantic_hash": "da547da2ebeb322abd0257ae82d0f1bf"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\next.config.js": {
+    "mtime": 1768385020.957455,
+    "ast_hash": "dfa922eb8cea48cd63f337bde25aae63",
+    "semantic_hash": "dfa922eb8cea48cd63f337bde25aae63"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\package.json": {
+    "mtime": 1768385020.9582253,
+    "ast_hash": "ea3ffd88ac7b23200d727c93c5748e88",
+    "semantic_hash": "ea3ffd88ac7b23200d727c93c5748e88"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\postcss.config.js": {
+    "mtime": 1768385020.959235,
+    "ast_hash": "9c7a1a47dd94cfd3111f50f1d3b7ede6",
+    "semantic_hash": "9c7a1a47dd94cfd3111f50f1d3b7ede6"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\tailwind.config.ts": {
+    "mtime": 1768385020.9909241,
+    "ast_hash": "ddd248335597b856d04d26a06c67f5c2",
+    "semantic_hash": "ddd248335597b856d04d26a06c67f5c2"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\tsconfig.json": {
+    "mtime": 1768385020.9909241,
+    "ast_hash": "76d86dca8a171d0860385c68f750cb69",
+    "semantic_hash": "76d86dca8a171d0860385c68f750cb69"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\layout.tsx": {
+    "mtime": 1768385020.9625726,
+    "ast_hash": "2b5a289d8e7fffcbcdedaec96f9d39a5",
+    "semantic_hash": "2b5a289d8e7fffcbcdedaec96f9d39a5"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\page.tsx": {
+    "mtime": 1768385020.9645903,
+    "ast_hash": "baf23a84c4f8ad4ed850d7e5e6d3f468",
+    "semantic_hash": "baf23a84c4f8ad4ed850d7e5e6d3f468"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\about\\page.tsx": {
+    "mtime": 1780237271.9992547,
+    "ast_hash": "de30ded74b20b3cf3256633a82693a9c",
+    "semantic_hash": "de30ded74b20b3cf3256633a82693a9c"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\explore\\page.tsx": {
+    "mtime": 1768385020.9607446,
+    "ast_hash": "2524fc27280da52b573bcd610a0b5a9a",
+    "semantic_hash": "2524fc27280da52b573bcd610a0b5a9a"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\guidelines\\page.tsx": {
+    "mtime": 1780237272.0022664,
+    "ast_hash": "9629658bc6960166ee2e8b8a0e90fce8",
+    "semantic_hash": "9629658bc6960166ee2e8b8a0e90fce8"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\login\\LoginClient.tsx": {
+    "mtime": 1780237272.0037818,
+    "ast_hash": "f3559975e85e1d129424c92ed6662cfa",
+    "semantic_hash": "f3559975e85e1d129424c92ed6662cfa"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\login\\page.tsx": {
+    "mtime": 1768385020.9645903,
+    "ast_hash": "75506d901ce44a970fbefbb23793dee1",
+    "semantic_hash": "75506d901ce44a970fbefbb23793dee1"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\posts\\new\\page.tsx": {
+    "mtime": 1768385020.967665,
+    "ast_hash": "5c729bffa27f81da9afee1566eb59c34",
+    "semantic_hash": "5c729bffa27f81da9afee1566eb59c34"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\posts\\[postId]\\page.tsx": {
+    "mtime": 1768385020.9670055,
+    "ast_hash": "12e0c3db1d7f9bf462158b767a18c06f",
+    "semantic_hash": "12e0c3db1d7f9bf462158b767a18c06f"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\privacy\\page.tsx": {
+    "mtime": 1780237272.005415,
+    "ast_hash": "e386201e985a89f7a1fa2afec5e9e2f1",
+    "semantic_hash": "e386201e985a89f7a1fa2afec5e9e2f1"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\profile\\page.tsx": {
+    "mtime": 1768385020.9691741,
+    "ast_hash": "f58c3f7430702515708f56f28a280be3",
+    "semantic_hash": "f58c3f7430702515708f56f28a280be3"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\profile\\posts\\page.tsx": {
+    "mtime": 1768385020.9721875,
+    "ast_hash": "34161378585f3f1ac2e7d0bf10605e32",
+    "semantic_hash": "34161378585f3f1ac2e7d0bf10605e32"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\register\\page.tsx": {
+    "mtime": 1780237272.006922,
+    "ast_hash": "32da523282dd9856b65affca17fb3093",
+    "semantic_hash": "32da523282dd9856b65affca17fb3093"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\saved\\page.tsx": {
+    "mtime": 1768385020.9747212,
+    "ast_hash": "78a99607f2c00f1200741524b77fc5d6",
+    "semantic_hash": "78a99607f2c00f1200741524b77fc5d6"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\topics\\[topicId]\\page.tsx": {
+    "mtime": 1768385020.97551,
+    "ast_hash": "89587b795684cc4ffe5c0c5bf53176ea",
+    "semantic_hash": "89587b795684cc4ffe5c0c5bf53176ea"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\app\\trending\\page.tsx": {
+    "mtime": 1768385020.9780397,
+    "ast_hash": "188290f8be253ebf4287bcf8ab9761ac",
+    "semantic_hash": "188290f8be253ebf4287bcf8ab9761ac"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\components\\editor\\RichTextEditor.tsx": {
+    "mtime": 1768385020.9790626,
+    "ast_hash": "06edf11127cd628a45c7f45084be85ad",
+    "semantic_hash": "06edf11127cd628a45c7f45084be85ad"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\components\\feed\\Feed.tsx": {
+    "mtime": 1768385020.9808104,
+    "ast_hash": "c40a1c19ebfe174ab34b35d2368a4d4a",
+    "semantic_hash": "c40a1c19ebfe174ab34b35d2368a4d4a"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\components\\feed\\PostCard.tsx": {
+    "mtime": 1768385020.9808104,
+    "ast_hash": "ed98139f4d382d22338fbc7702017aa9",
+    "semantic_hash": "ed98139f4d382d22338fbc7702017aa9"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\components\\home\\HeroSection.tsx": {
+    "mtime": 1780237272.0087068,
+    "ast_hash": "31ce6b0c4c7e3fe988e00691a764e1d9",
+    "semantic_hash": "31ce6b0c4c7e3fe988e00691a764e1d9"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\components\\layout\\Footer.tsx": {
+    "mtime": 1780237272.0097163,
+    "ast_hash": "369d9e53d97f40a487e8d14eac0573ed",
+    "semantic_hash": "369d9e53d97f40a487e8d14eac0573ed"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\components\\layout\\Header.tsx": {
+    "mtime": 1780237272.0122373,
+    "ast_hash": "e41e78a4b1d77d867ddfbb7f0d3c4037",
+    "semantic_hash": "e41e78a4b1d77d867ddfbb7f0d3c4037"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\components\\providers\\Providers.tsx": {
+    "mtime": 1768385020.98534,
+    "ast_hash": "537f72e584dc9d1f4cc20fc914e77b74",
+    "semantic_hash": "537f72e584dc9d1f4cc20fc914e77b74"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\components\\reader\\ReadMode.tsx": {
+    "mtime": 1768385020.9863415,
+    "ast_hash": "1b73af4a07632e72e7ee771287454364",
+    "semantic_hash": "1b73af4a07632e72e7ee771287454364"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\components\\trending\\TrendingSidebar.tsx": {
+    "mtime": 1768385020.9874043,
+    "ast_hash": "6692c9060385915e346b882b33387c33",
+    "semantic_hash": "6692c9060385915e346b882b33387c33"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\components\\ui\\LoadingSpinner.tsx": {
+    "mtime": 1768385020.988404,
+    "ast_hash": "50894bc46e43377e2a94daec15ceb856",
+    "semantic_hash": "50894bc46e43377e2a94daec15ceb856"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\types\\dompurify.d.ts": {
+    "mtime": 1768385020.9894068,
+    "ast_hash": "468e8654928492c2cc12519604811ba5",
+    "semantic_hash": "468e8654928492c2cc12519604811ba5"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\types\\hookform-resolvers.d.ts": {
+    "mtime": 1768385020.9894068,
+    "ast_hash": "da6c61c71985d9279824369398ba7376",
+    "semantic_hash": "da6c61c71985d9279824369398ba7376"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\src\\types\\index.ts": {
+    "mtime": 1768385020.9894068,
+    "ast_hash": "ef0639e6d1de48d057db4b9506114f68",
+    "semantic_hash": "ef0639e6d1de48d057db4b9506114f68"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\devops_report.md": {
+    "mtime": 1780238692.7244878,
+    "ast_hash": "6c92c726a442f689084c1fcda98aa5dd",
+    "semantic_hash": "6c92c726a442f689084c1fcda98aa5dd"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\docker-compose.local.yml": {
+    "mtime": 1780237271.9447968,
+    "ast_hash": "d9b0846f53c2bb172ec821e9d44b801c",
+    "semantic_hash": "d9b0846f53c2bb172ec821e9d44b801c"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\explaanation.md": {
+    "mtime": 1780237271.946888,
+    "ast_hash": "8c582b027feba829ad68202df4b517e0",
+    "semantic_hash": "8c582b027feba829ad68202df4b517e0"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\platform-features.md": {
+    "mtime": 1780237271.995365,
+    "ast_hash": "1ffd5365ec12da298155faf1d2953033",
+    "semantic_hash": "1ffd5365ec12da298155faf1d2953033"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\project_summary.md": {
+    "mtime": 1780237912.1003466,
+    "ast_hash": "68df80223ccd19f18696a1379dee3aca",
+    "semantic_hash": "68df80223ccd19f18696a1379dee3aca"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\README.md": {
+    "mtime": 1768385020.8397214,
+    "ast_hash": "f837ffe110c62225bcf6b48623ea32bd",
+    "semantic_hash": "f837ffe110c62225bcf6b48623ea32bd"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\task.md": {
+    "mtime": 1780237271.9967055,
+    "ast_hash": "0b0dcb17b84860e0b4d6c45b16913ba9",
+    "semantic_hash": "0b0dcb17b84860e0b4d6c45b16913ba9"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\xplain-how-run.md": {
+    "mtime": 1780237272.013612,
+    "ast_hash": "4c575cfa78e86ed2b7475e057ba4f15e",
+    "semantic_hash": "4c575cfa78e86ed2b7475e057ba4f15e"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\.github\\workflows\\amplify.yml": {
+    "mtime": 1780237271.8878794,
+    "ast_hash": "4d74bba5cf9cfebb719fc0e5d897439c",
+    "semantic_hash": "4d74bba5cf9cfebb719fc0e5d897439c"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\.github\\workflows\\ci.yml": {
+    "mtime": 1780238576.8664792,
+    "ast_hash": "d56f582fd5010e2dbf6626acbc60bf71",
+    "semantic_hash": "d56f582fd5010e2dbf6626acbc60bf71"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\.github\\workflows\\deploy_aws.yml": {
+    "mtime": 1780238602.6413953,
+    "ast_hash": "0ffb2deee48adb810962c77b8c7afce9",
+    "semantic_hash": "0ffb2deee48adb810962c77b8c7afce9"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\README.md": {
+    "mtime": 1768385020.8407288,
+    "ast_hash": "99aa0f98c6d448cb2ee309060615147b",
+    "semantic_hash": "99aa0f98c6d448cb2ee309060615147b"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\api\\README.md": {
+    "mtime": 1768385020.8730676,
+    "ast_hash": "88740695c8685606d5a82a2e4e9f2ff0",
+    "semantic_hash": "88740695c8685606d5a82a2e4e9f2ff0"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\api\\requirements.txt": {
+    "mtime": 1780237271.944377,
+    "ast_hash": "eadc4f190a06e4923b9602b113e96e08",
+    "semantic_hash": "eadc4f190a06e4923b9602b113e96e08"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\data_quality\\README.md": {
+    "mtime": 1768385020.8827825,
+    "ast_hash": "c890c1f925feb03f8e36d7442dc60ee2",
+    "semantic_hash": "c890c1f925feb03f8e36d7442dc60ee2"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\docs\\architecture.md": {
+    "mtime": 1768385020.8857932,
+    "ast_hash": "3562bb6e2e8373de581acdae49c3cfcb",
+    "semantic_hash": "3562bb6e2e8373de581acdae49c3cfcb"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\docs\\costs.md": {
+    "mtime": 1768385020.8857932,
+    "ast_hash": "3d5344765ae69a92ad9c63acbec1b0ce",
+    "semantic_hash": "3d5344765ae69a92ad9c63acbec1b0ce"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\docs\\data_lineage.md": {
+    "mtime": 1768385020.8873105,
+    "ast_hash": "22b92fea64151ef12a6f6763d04bbf53",
+    "semantic_hash": "22b92fea64151ef12a6f6763d04bbf53"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\docs\\runbook.md": {
+    "mtime": 1768385020.8883302,
+    "ast_hash": "d775b86e0fa2773c733dae214b1103a0",
+    "semantic_hash": "d775b86e0fa2773c733dae214b1103a0"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\docs\\security.md": {
+    "mtime": 1768385020.8890965,
+    "ast_hash": "65eb6f16ebef726a431fa90bc1a1b935",
+    "semantic_hash": "65eb6f16ebef726a431fa90bc1a1b935"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\airflow\\docker-compose.yaml": {
+    "mtime": 1768385020.8934007,
+    "ast_hash": "0be089928bfb3efc83c228988a8aa34e",
+    "semantic_hash": "0be089928bfb3efc83c228988a8aa34e"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\airflow\\explain.md": {
+    "mtime": 1768385020.8934007,
+    "ast_hash": "24736952299aca508e062e367491fd4b",
+    "semantic_hash": "24736952299aca508e062e367491fd4b"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\airflow\\README.md": {
+    "mtime": 1768385020.890105,
+    "ast_hash": "e9ed8c54143b672dd9f9abc96d693587",
+    "semantic_hash": "e9ed8c54143b672dd9f9abc96d693587"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\databricks\\README.md": {
+    "mtime": 1768385020.89441,
+    "ast_hash": "eaa94834ad6269d3bef804038b530ca4",
+    "semantic_hash": "eaa94834ad6269d3bef804038b530ca4"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\databricks\\workspace_config.yaml": {
+    "mtime": 1768385020.9012306,
+    "ast_hash": "813013f80a6cbf6364b5fd6302eb94e0",
+    "semantic_hash": "813013f80a6cbf6364b5fd6302eb94e0"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\terraform\\README.md": {
+    "mtime": 1768385020.9012306,
+    "ast_hash": "e682286bd855b9aa9218d64fd40159c9",
+    "semantic_hash": "e682286bd855b9aa9218d64fd40159c9"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\terraform_app\\README.md": {
+    "mtime": 1780237271.9512568,
+    "ast_hash": "86f8005fb270d212c9fa538f14157198",
+    "semantic_hash": "86f8005fb270d212c9fa538f14157198"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\analytics.md": {
+    "mtime": 1768385020.8720672,
+    "ast_hash": "7fc44bee95c6c247d741ea13b26c011d",
+    "semantic_hash": "7fc44bee95c6c247d741ea13b26c011d"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\create.md": {
+    "mtime": 1768385020.8812728,
+    "ast_hash": "bb16e1df3dbb42e50a1cb7aaf6643a47",
+    "semantic_hash": "bb16e1df3dbb42e50a1cb7aaf6643a47"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\database.md": {
+    "mtime": 1768385020.8847766,
+    "ast_hash": "cdaa9921cfc3f3bfd43473afef5420d8",
+    "semantic_hash": "cdaa9921cfc3f3bfd43473afef5420d8"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\fullfillmets.md": {
+    "mtime": 1768385020.8890965,
+    "ast_hash": "8c35bac218b83b3a20a9fe426548c4aa",
+    "semantic_hash": "8c35bac218b83b3a20a9fe426548c4aa"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\IMPLEMENTATION_SUMMARY.md": {
+    "mtime": 1768385020.8362167,
+    "ast_hash": "024f56805efb72fce1d65286ef7553a5",
+    "semantic_hash": "024f56805efb72fce1d65286ef7553a5"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\project Requirements.md": {
+    "mtime": 1768385020.9230025,
+    "ast_hash": "64d727c9ed4d4ad98cb63b64795ee31f",
+    "semantic_hash": "64d727c9ed4d4ad98cb63b64795ee31f"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\PROJECT_GUIDE.md": {
+    "mtime": 1768385020.8372176,
+    "ast_hash": "cdb4a0797e59a157c649535714f6437e",
+    "semantic_hash": "cdb4a0797e59a157c649535714f6437e"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\PROJECT_REQUIREMENTS_TRACEABILITY.md": {
+    "mtime": 1768385020.8382154,
+    "ast_hash": "5db39b93448916fa8048e02aebc2f695",
+    "semantic_hash": "5db39b93448916fa8048e02aebc2f695"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\summary.md": {
+    "mtime": 1768385020.9539254,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\analytics.md": {
+    "mtime": 1780237271.9631636,
+    "ast_hash": "7fc44bee95c6c247d741ea13b26c011d",
+    "semantic_hash": "7fc44bee95c6c247d741ea13b26c011d"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\create.md": {
+    "mtime": 1780237271.9642386,
+    "ast_hash": "bb16e1df3dbb42e50a1cb7aaf6643a47",
+    "semantic_hash": "bb16e1df3dbb42e50a1cb7aaf6643a47"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\database.md": {
+    "mtime": 1780237271.9647884,
+    "ast_hash": "cdaa9921cfc3f3bfd43473afef5420d8",
+    "semantic_hash": "cdaa9921cfc3f3bfd43473afef5420d8"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\fullfillmets.md": {
+    "mtime": 1780237271.9658625,
+    "ast_hash": "8c35bac218b83b3a20a9fe426548c4aa",
+    "semantic_hash": "8c35bac218b83b3a20a9fe426548c4aa"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\IMPLEMENTATION_SUMMARY.md": {
+    "mtime": 1780237271.958033,
+    "ast_hash": "024f56805efb72fce1d65286ef7553a5",
+    "semantic_hash": "024f56805efb72fce1d65286ef7553a5"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\project Requirements.md": {
+    "mtime": 1780237271.96791,
+    "ast_hash": "64d727c9ed4d4ad98cb63b64795ee31f",
+    "semantic_hash": "64d727c9ed4d4ad98cb63b64795ee31f"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\PROJECT_GUIDE.md": {
+    "mtime": 1780237271.9590917,
+    "ast_hash": "cdb4a0797e59a157c649535714f6437e",
+    "semantic_hash": "cdb4a0797e59a157c649535714f6437e"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\PROJECT_REQUIREMENTS_TRACEABILITY.md": {
+    "mtime": 1780237271.9621089,
+    "ast_hash": "5db39b93448916fa8048e02aebc2f695",
+    "semantic_hash": "5db39b93448916fa8048e02aebc2f695"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\summary.md": {
+    "mtime": 1780237271.968421,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\README.md": {
+    "mtime": 1768385020.9030473,
+    "ast_hash": "a0497c616fb98b3a78ab06b2072d0856",
+    "semantic_hash": "a0497c616fb98b3a78ab06b2072d0856"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\Readme.md": {
+    "mtime": 1768385020.9271288,
+    "ast_hash": "6f5df2440cd27f44a6b3109e0a0d2855",
+    "semantic_hash": "6f5df2440cd27f44a6b3109e0a0d2855"
+  },
+  "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\README.md": {
+    "mtime": 1768385020.957455,
+    "ast_hash": "4f7b331e027f7bbc66d37d4daf906884",
+    "semantic_hash": "4f7b331e027f7bbc66d37d4daf906884"
+  }
+}

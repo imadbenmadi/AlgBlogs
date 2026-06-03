@@ -1,0 +1,59 @@
+{
+  "chunk_size": 20,
+  "chunks": [
+    [
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\.github\\workflows\\amplify.yml",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\.github\\workflows\\ci.yml",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\.github\\workflows\\deploy_aws.yml",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\README.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\admin_dashboard\\README.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\api\\README.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\api\\requirements.txt",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\data_quality\\README.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\devops_report.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\docker-compose.local.yml",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\docs\\architecture.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\docs\\costs.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\docs\\data_lineage.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\docs\\runbook.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\docs\\security.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\explaanation.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\airflow\\README.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\airflow\\docker-compose.yaml",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\airflow\\explain.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\databricks\\README.md"
+    ],
+    [
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\databricks\\workspace_config.yaml",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\terraform\\README.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\infrastructure\\terraform_app\\README.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\IMPLEMENTATION_SUMMARY.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\PROJECT_GUIDE.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\PROJECT_REQUIREMENTS_TRACEABILITY.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\analytics.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\create.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\database.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\fullfillmets.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\project Requirements.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\md\\summary.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\IMPLEMENTATION_SUMMARY.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\PROJECT_GUIDE.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\PROJECT_REQUIREMENTS_TRACEABILITY.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\analytics.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\create.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\database.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\fullfillmets.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\project Requirements.md"
+    ],
+    [
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\old md\\summary.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\pipelines\\README.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\platform-features.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\project_summary.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\schemas\\Readme.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\task.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\users_ui\\README.md",
+      "C:\\Users\\imadb\\OneDrive\\Bureau\\AlgBlogs\\xplain-how-run.md"
+    ]
+  ]
+}
