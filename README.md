@@ -1,32 +1,66 @@
 # AlgBlogs Intelligence Platform
 
-A cloud-native data engineering system that powers user-facing feeds, administrative operations, and analytics reporting for the AlgBlogs platform.
+Algerian community blogging platform — cloud-native with a full data engineering + DevOps stack.
 
-## Overview
+## Quick Start (Developers)
 
-The AlgBlogs Intelligence Platform implements the complete data lifecycle: **Ingestion → Processing → Data Quality → Lineage/Metadata → Delivery as Data Product**.
+**Requirements**: VS Code + Docker Desktop. Nothing else.
 
-### Key Features
+1. Clone this repo and open it in VS Code
+2. VS Code asks: **"Reopen in Container"** — click it
+3. Wait ~5 min for first-time build
+4. Open 3 terminals inside the container:
 
--   **Personalized User Feeds**: Multi-factor ranking based on trends, geo-relevance, and content safety
--   **Trend Intelligence**: Event-based and organic trend detection across Algeria's 58 wilayas
--   **Emotion Analytics**: ML-powered emotion classification and narrative tracking
--   **Content Moderation**: Automated toxicity detection and moderation queue
--   **Community Health**: Real-time KPIs for platform health and user engagement
--   **Admin Dashboard**: Pipeline management, manual event creation, and monitoring
+```bash
+devBackend    # FastAPI → http://localhost:8000
+devFrontend   # Users UI → http://localhost:4200
+devAdmin      # Admin UI → http://localhost:4201
+```
 
-## Architecture
+Full setup guide: [explanation_md/02_developer_setup.md](explanation_md/02_developer_setup.md)
 
-### Medallion Architecture (Bronze/Silver/Gold)
+---
+
+## Documentation
+
+| File | Description |
+|---|---|
+| [explanation_md/01_architecture_and_overview.md](explanation_md/01_architecture_and_overview.md) | System architecture, AWS components, costs |
+| [explanation_md/02_developer_setup.md](explanation_md/02_developer_setup.md) | Dev container setup, aliases, DB restore, git workflow |
+| [explanation_md/03_cicd_and_deployment.md](explanation_md/03_cicd_and_deployment.md) | CI/CD pipelines, Terraform, backup/restore, monitoring |
+
+---
+
+## Architecture Overview
+
+```
+Developer (Windows)
+  └── VS Code Dev Container (Ubuntu + Node + Python + nginx)
+        ├── devFrontend  → localhost:4200 (Next.js Users UI)
+        ├── devAdmin     → localhost:4201 (Next.js Admin Dashboard)
+        ├── devBackend   → localhost:8000 (FastAPI)
+        └── MongoDB      → localhost:27017
+
+GitHub (protected branches)
+  feature/* → PR → staging → PR → main
+                      │               │
+                      ▼               ▼
+                 Staging EC2     Prod EC2 (t3.small, eu-central-1)
+                                   └── MongoDB 3-node replica set
+                                   └── ECR images (:latest)
+                                   └── Daily S3 backups
+```
+
+## Data Architecture (Data Engineering Module)
 
 ```
 RAW (Bronze)          STAGED (Silver)        CURATED (Gold)
 ├── posts             ├── posts_clean        ├── topic_trends_daily
 ├── comments          ├── comments_clean     ├── topic_emotion_daily
 ├── engagement_events ├── engagement_clean   ├── feed_candidates_daily
-└── manual_events     └── manual_events_...  ├── moderation_flags
-                                             └── community_health_daily
+└── manual_events     └── manual_events_...  └── community_health_daily
 ```
+
 
 ### Technology Stack
 

@@ -1,61 +1,33 @@
 #!/bin/bash
-# Backup MongoDB to S3
-# Usage: ./backup_mongodb.sh
-# (Run via cron: 0 2 * * * /opt/algblogs/backup_mongodb.sh)
+# MongoDB backup script — runs on the prod EC2, called by cron + GitHub Actions.
+# Dumps from the PRIMARY replica, uploads to S3, auto-expires via S3 lifecycle.
+# Usage: /opt/algblogs/backup.sh
+set -euo pipefail
 
-set -e
-
-# Configuration
-MONGODB_CONTAINER="mongo"
-BACKUP_DIR="/tmp/mongodump"
-S3_BUCKET="algblogs-mongodb-backups"
-AWS_REGION="eu-central-1"
+REGION=$(curl -s http://169.254.169.254/latest/meta-data/placement/region)
+BUCKET=$(aws ssm get-parameter --name /algblogs/backup_bucket --query Parameter.Value --output text 2>/dev/null \
+  || echo "algblogs-backups-prod")
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-BACKUP_FILE="mongodb_${TIMESTAMP}.tar.gz"
+BACKUP_FILE="/tmp/algblogs_${TIMESTAMP}.gz"
 
-echo "[$(date)] Starting MongoDB backup..."
+echo "[$(date -u +%FT%TZ)] Starting MongoDB backup..."
+echo "  Source : mongo-primary:27017 (algblogs-rs)"
+echo "  Target : s3://${BUCKET}/mongodb/${TIMESTAMP}/algblogs.gz"
 
-# Create backup directory
-mkdir -p "$BACKUP_DIR"
+# Dump from the primary replica container
+docker exec \
+  "$(docker compose -f /opt/algblogs/docker-compose.yml ps -q mongo-primary)" \
+  mongodump --db algblogs --archive --gzip \
+  > "${BACKUP_FILE}"
 
-# Dump database from container
-docker exec "$MONGODB_CONTAINER" mongodump \
-  --db algblogs \
-  --out "$BACKUP_DIR/algblogs_${TIMESTAMP}" \
-  2>/dev/null || {
-  echo "[ERROR] mongodump failed"
-  exit 1
-}
-
-# Compress backup
-cd "$BACKUP_DIR"
-tar -czf "$BACKUP_FILE" "algblogs_${TIMESTAMP}/"
+FILE_SIZE=$(du -sh "${BACKUP_FILE}" | cut -f1)
+echo "  Size   : ${FILE_SIZE}"
 
 # Upload to S3
-aws s3 cp "$BACKUP_FILE" "s3://${S3_BUCKET}/" \
-  --region "$AWS_REGION" \
-  --metadata "timestamp=${TIMESTAMP},hostname=$(hostname)" \
-  || {
-  echo "[ERROR] S3 upload failed"
-  exit 1
-}
+aws s3 cp "${BACKUP_FILE}" \
+  "s3://${BUCKET}/mongodb/${TIMESTAMP}/algblogs.gz" \
+  --region "${REGION}" \
+  --metadata "hostname=$(hostname),timestamp=${TIMESTAMP}"
 
-# Clean up local backup
-rm -rf "$BACKUP_DIR"
-
-echo "[$(date)] Backup complete: s3://${S3_BUCKET}/${BACKUP_FILE}"
-
-# Keep only last 30 days of backups
-aws s3 ls "s3://${S3_BUCKET}/" --region "$AWS_REGION" | \
-  awk '{print $4}' | \
-  while read backup; do
-    date_backup=$(echo "$backup" | cut -d_ -f2,3 | tr '_' ' ')
-    date_backup_epoch=$(date -d "$date_backup" +%s 2>/dev/null || echo 0)
-    date_cutoff_epoch=$(date -d "30 days ago" +%s)
-    if [ "$date_backup_epoch" -lt "$date_cutoff_epoch" ]; then
-      aws s3 rm "s3://${S3_BUCKET}/${backup}" --region "$AWS_REGION"
-      echo "[$(date)] Deleted old backup: $backup"
-    fi
-  done
-
-exit 0
+rm -f "${BACKUP_FILE}"
+echo "[$(date -u +%FT%TZ)] Backup complete: s3://${BUCKET}/mongodb/${TIMESTAMP}/algblogs.gz"

@@ -1,0 +1,25 @@
+# Auto-detect text files and normalise line endings in the repo
+* text=auto
+
+# Shell scripts must always use LF (they run on Linux EC2/containers)
+*.sh text eol=lf
+*.tmpl text eol=lf
+
+# Windows-native files use CRLF
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# JSON / YAML / configs — normalise but don't force eol
+*.json text
+*.yml text
+*.yaml text
+*.tf text
+*.md text
+
+# Binary files — never mangle
+*.png binary
+*.jpg binary
+*.gz binary
+*.zip binary
+*.pem binary

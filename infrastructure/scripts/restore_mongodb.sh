@@ -1,71 +1,52 @@
 #!/bin/bash
-# Restore MongoDB from S3 backup
-# Usage: ./restore_mongodb.sh <backup_filename>
-# Example: ./restore_mongodb.sh mongodb_20260601_140000.tar.gz
+# MongoDB restore script — pulls a backup from S3 and restores it.
+# Can be used manually OR called by the staging deploy workflow.
+#
+# Usage:
+#   ./restore_mongodb.sh                          → lists available backups
+#   ./restore_mongodb.sh mongodb/20260601_020000/algblogs.gz   → restores that backup
+set -euo pipefail
 
-set -e
+REGION=$(curl -s http://169.254.169.254/latest/meta-data/placement/region 2>/dev/null \
+  || echo "eu-central-1")
+BUCKET=$(aws ssm get-parameter --name /algblogs/backup_bucket --query Parameter.Value --output text 2>/dev/null \
+  || echo "algblogs-backups-prod")
 
-if [ -z "$1" ]; then
-  echo "Usage: $0 <backup_filename>"
-  echo "Available backups:"
-  aws s3 ls "s3://algblogs-mongodb-backups/" --region eu-central-1
-  exit 1
+# ── No argument → list available backups ──────────────────────────────────────
+if [ -z "${1:-}" ]; then
+  echo "Available backups in s3://${BUCKET}/mongodb/"
+  echo ""
+  aws s3 ls "s3://${BUCKET}/mongodb/" --region "${REGION}" --recursive \
+    | sort | tail -20 | awk '{print "  " $NF}'
+  echo ""
+  echo "Usage: $0 mongodb/<timestamp>/algblogs.gz"
+  exit 0
 fi
 
-BACKUP_FILE="$1"
-MONGODB_CONTAINER="mongo"
-S3_BUCKET="algblogs-mongodb-backups"
-AWS_REGION="eu-central-1"
-RESTORE_DIR="/tmp/mongorestore"
+S3_KEY="$1"
+LOCAL="/tmp/restore_$(date +%s).gz"
 
-echo "[$(date)] Starting MongoDB restore from: $BACKUP_FILE"
+echo "[$(date -u +%FT%TZ)] Downloading s3://${BUCKET}/${S3_KEY} ..."
+aws s3 cp "s3://${BUCKET}/${S3_KEY}" "${LOCAL}" --region "${REGION}"
 
-# Create restore directory
-mkdir -p "$RESTORE_DIR"
-
-# Download from S3
-echo "[$(date)] Downloading backup from S3..."
-aws s3 cp "s3://${S3_BUCKET}/${BACKUP_FILE}" "$RESTORE_DIR/" \
-  --region "$AWS_REGION"
-
-# Extract backup
-echo "[$(date)] Extracting backup..."
-cd "$RESTORE_DIR"
-tar -xzf "$BACKUP_FILE"
-
-# Get the extracted directory name
-EXTRACTED_DIR=$(ls -d algblogs_* 2>/dev/null | head -1)
-if [ -z "$EXTRACTED_DIR" ]; then
-  echo "[ERROR] Could not find extracted directory"
-  exit 1
+echo ""
+echo "⚠  WARNING: This will DROP the 'algblogs' database and restore from backup."
+echo "   Backup : s3://${BUCKET}/${S3_KEY}"
+echo ""
+printf "Continue? [y/N] "
+read -r confirm
+if [ "${confirm}" != "y" ] && [ "${confirm}" != "Y" ]; then
+  rm -f "${LOCAL}"
+  echo "Cancelled."
+  exit 0
 fi
 
-# Drop existing database (CAREFUL!)
-echo "[WARNING] About to DROP existing 'algblogs' database in 10 seconds..."
-echo "[WARNING] Press Ctrl+C to cancel, or wait to continue..."
-sleep 10
+echo "[$(date -u +%FT%TZ)] Restoring into mongo-primary (drop + restore)..."
+docker exec -i \
+  "$(docker compose -f /opt/algblogs/docker-compose.yml ps -q mongo-primary)" \
+  mongorestore --archive --gzip --drop --nsInclude="algblogs.*" < "${LOCAL}"
 
-docker exec "$MONGODB_CONTAINER" mongod \
-  --eval "db.getSiblingDB('algblogs').dropDatabase()" \
-  2>/dev/null || true
-
-# Restore from dump
-echo "[$(date)] Restoring database..."
-docker exec -i "$MONGODB_CONTAINER" mongorestore \
-  --db algblogs \
-  --archive < <(cat "$RESTORE_DIR/$EXTRACTED_DIR/algblogs.bson") \
-  2>/dev/null || {
-  # Alternative: copy files into container and restore
-  docker cp "$RESTORE_DIR/$EXTRACTED_DIR/algblogs" "$MONGODB_CONTAINER:/restore_data/"
-  docker exec "$MONGODB_CONTAINER" mongorestore \
-    --db algblogs \
-    /restore_data/algblogs/
-}
-
-# Clean up
-rm -rf "$RESTORE_DIR"
-
-echo "[$(date)] Restore complete!"
-echo "[$(date)] Verify data: docker exec $MONGODB_CONTAINER mongosh algblogs --eval 'db.stats()'"
-
-exit 0
+rm -f "${LOCAL}"
+echo "[$(date -u +%FT%TZ)] Restore complete."
+echo "Verify: docker exec \$(docker compose -f /opt/algblogs/docker-compose.yml ps -q mongo-primary) \\"
+echo "          mongosh algblogs --eval 'db.stats()'"

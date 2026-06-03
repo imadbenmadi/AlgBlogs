@@ -1,0 +1,121 @@
+name: Deploy to Staging
+
+# Triggers when a PR is merged into the staging branch.
+# Builds Docker images tagged :staging, pushes to ECR,
+# then tells the staging EC2 to pull and restart via SSM.
+# After services are up, staging MongoDB is refreshed from the latest prod backup.
+on:
+    push:
+        branches: ['staging']
+    workflow_dispatch: {}
+
+permissions:
+    contents: read
+    id-token: write
+
+concurrency:
+    group: deploy-staging
+    cancel-in-progress: true
+
+jobs:
+    deploy-staging:
+        name: Build → Push → Deploy (staging)
+        runs-on: ubuntu-latest
+        env:
+            AWS_REGION: eu-central-1
+            IMAGE_TAG: staging
+            TF_IN_AUTOMATION: 'true'
+            TF_INPUT: 'false'
+
+        steps:
+            # ── 1. Checkout ────────────────────────────────────────────────────
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            # ── 2. AWS OIDC auth ───────────────────────────────────────────────
+            - name: Configure AWS credentials (OIDC)
+              uses: aws-actions/configure-aws-credentials@v4
+              with:
+                  role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+                  aws-region: ${{ env.AWS_REGION }}
+
+            # ── 3. Read ECR repo URLs from Terraform outputs ───────────────────
+            - name: Set up Terraform
+              uses: hashicorp/setup-terraform@v3
+              with:
+                  terraform_version: 1.7.5
+                  terraform_wrapper: false
+
+            - name: Terraform init
+              working-directory: infrastructure/terraform_app
+              run: terraform init
+
+            - name: Read ECR repo URLs
+              id: tf
+              working-directory: infrastructure/terraform_app
+              run: |
+                  echo "api_repo=$(terraform output -raw api_ecr_repo)"                     >> $GITHUB_OUTPUT
+                  echo "ui_repo=$(terraform output -raw users_ui_ecr_repo)"                 >> $GITHUB_OUTPUT
+                  echo "admin_repo=$(terraform output -raw admin_dashboard_ecr_repo)"       >> $GITHUB_OUTPUT
+                  echo "staging_instance=$(terraform output -raw staging_instance_id)"      >> $GITHUB_OUTPUT
+
+            # ── 4. Login to ECR ────────────────────────────────────────────────
+            - name: Login to Amazon ECR
+              uses: aws-actions/amazon-ecr-login@v2
+
+            # ── 5. Build and push images tagged :staging ───────────────────────
+            - name: Build & push API
+              env:
+                  REPO: ${{ steps.tf.outputs.api_repo }}
+              run: |
+                  docker build -f api/Dockerfile -t $REPO:staging -t $REPO:${{ github.sha }} .
+                  docker push $REPO:staging
+                  docker push $REPO:${{ github.sha }}
+
+            - name: Build & push Users UI
+              env:
+                  REPO: ${{ steps.tf.outputs.ui_repo }}
+              run: |
+                  docker build -f users_ui/Dockerfile \
+                    --build-arg NEXT_PUBLIC_API_URL=${{ secrets.STAGING_API_URL }} \
+                    -t $REPO:staging -t $REPO:${{ github.sha }} .
+                  docker push $REPO:staging
+                  docker push $REPO:${{ github.sha }}
+
+            - name: Build & push Admin Dashboard
+              env:
+                  REPO: ${{ steps.tf.outputs.admin_repo }}
+              run: |
+                  docker build -f admin_dashboard/Dockerfile \
+                    --build-arg NEXT_PUBLIC_API_URL=${{ secrets.STAGING_API_URL }} \
+                    -t $REPO:staging -t $REPO:${{ github.sha }} .
+                  docker push $REPO:staging
+                  docker push $REPO:${{ github.sha }}
+
+            # ── 6. Restart services on staging EC2 via SSM ────────────────────
+            - name: Deploy to staging EC2
+              run: |
+                  aws ssm send-command \
+                    --region $AWS_REGION \
+                    --instance-ids ${{ steps.tf.outputs.staging_instance }} \
+                    --document-name "AWS-RunShellScript" \
+                    --parameters '{"commands":["/opt/algblogs/deploy.sh staging"]}' \
+                    --comment "Staging deploy ${{ github.sha }}" \
+                    --output text \
+                    --query 'Command.CommandId'
+
+            # ── 7. Refresh staging DB from latest prod backup ──────────────────
+            - name: Refresh staging MongoDB from prod backup
+              run: |
+                  BACKUP_BUCKET=$(terraform -chdir=infrastructure/terraform_app output -raw backup_bucket)
+                  LATEST=$(aws s3 ls "s3://${BACKUP_BUCKET}/mongodb/" --region $AWS_REGION \
+                    | sort | tail -1 | awk '{print $NF}')
+                  echo "Restoring staging DB from: $LATEST"
+                  aws ssm send-command \
+                    --region $AWS_REGION \
+                    --instance-ids ${{ steps.tf.outputs.staging_instance }} \
+                    --document-name "AWS-RunShellScript" \
+                    --parameters "{\"commands\":[\"/opt/algblogs/restore.sh staging ${LATEST}\"]}" \
+                    --comment "Staging DB refresh from $LATEST" \
+                    --output text \
+                    --query 'Command.CommandId'

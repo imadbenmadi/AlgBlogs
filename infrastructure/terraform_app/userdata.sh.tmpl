@@ -21,17 +21,65 @@ mkdir -p /opt/algblogs
 # ─── docker-compose.yml ───────────────────────────────────────────────────────
 cat > /opt/algblogs/docker-compose.yml <<'YAML'
 services:
-  mongo:
+  # ── MongoDB 3-node Replica Set ─────────────────────────────────────────────
+  mongo-primary:
     image: mongo:7
     restart: unless-stopped
+    command: mongod --replSet algblogs-rs --bind_ip_all
     volumes:
-      - mongo_data:/data/db
+      - mongo_primary_data:/data/db
     healthcheck:
       test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 20s
+
+  mongo-secondary-1:
+    image: mongo:7
+    restart: unless-stopped
+    command: mongod --replSet algblogs-rs --bind_ip_all
+    volumes:
+      - mongo_secondary1_data:/data/db
+    depends_on:
+      - mongo-primary
+
+  mongo-secondary-2:
+    image: mongo:7
+    restart: unless-stopped
+    command: mongod --replSet algblogs-rs --bind_ip_all
+    volumes:
+      - mongo_secondary2_data:/data/db
+    depends_on:
+      - mongo-primary
+
+  # Initialises the replica set once on first boot, then exits
+  mongo-init:
+    image: mongo:7
+    restart: on-failure
+    depends_on:
+      mongo-primary:
+        condition: service_healthy
+    command: |
+      bash -c "
+        sleep 5
+        mongosh --host mongo-primary:27017 --eval '
+          try {
+            rs.status();
+            print(\"Replica set already initialised\");
+          } catch(e) {
+            rs.initiate({
+              _id: \"algblogs-rs\",
+              members: [
+                { _id: 0, host: \"mongo-primary:27017\",   priority: 2 },
+                { _id: 1, host: \"mongo-secondary-1:27017\", priority: 1 },
+                { _id: 2, host: \"mongo-secondary-2:27017\", priority: 1 }
+              ]
+            });
+            print(\"Replica set initialised\");
+          }
+        '
+      "
 
   api:
     image: ${api_image}
@@ -42,7 +90,7 @@ services:
       ALGBLOGS_ENV: production
       ALGBLOGS_DATA_BACKEND: local_seed
       ALGBLOGS_AUTH_STORE: mongo
-      ALGBLOGS_MONGO_URI: mongodb://mongo:27017
+      ALGBLOGS_MONGO_URI: mongodb://mongo-primary:27017,mongo-secondary-1:27017,mongo-secondary-2:27017/?replicaSet=algblogs-rs
       ALGBLOGS_MONGO_DB: algblogs
       JWT_SECRET: ${jwt_secret}
       ADMIN_EMAIL: ${admin_email}
@@ -50,7 +98,7 @@ services:
       ALGBLOGS_CORS_ORIGINS: http://localhost,http://127.0.0.1
       ALGBLOGS_CORS_ORIGIN_REGEX: ^https?://.*$
     depends_on:
-      mongo:
+      mongo-primary:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
@@ -78,7 +126,9 @@ services:
         condition: service_healthy
 
 volumes:
-  mongo_data:
+  mongo_primary_data:
+  mongo_secondary1_data:
+  mongo_secondary2_data:
 YAML
 
 # ─── deploy.sh — called by GitHub Actions via SSM ────────────────────────────
@@ -140,32 +190,62 @@ echo "ROLLBACK_OK to $SHA"
 SH
 chmod +x /opt/algblogs/rollback.sh
 
-# ─── backup.sh — MongoDB → S3 ─────────────────────────────────────────────────
+# ─── backup.sh — MongoDB primary → S3 ────────────────────────────────────────
 cat > /opt/algblogs/backup.sh <<BACKUP
 #!/bin/bash
 set -euo pipefail
 
 TIMESTAMP=\$(date +%Y%m%d_%H%M%S)
-BACKUP_DIR=/tmp/mongodump_\$TIMESTAMP
-BACKUP_FILE=/tmp/algblogs_db_\$TIMESTAMP.tar.gz
+BACKUP_FILE=/tmp/algblogs_db_\$TIMESTAMP.gz
 BUCKET="${backup_bucket}"
 
-echo "[\$TIMESTAMP] Starting backup to s3://\$BUCKET/mongodb/\$TIMESTAMP/"
+echo "[\$TIMESTAMP] Starting backup to s3://\$BUCKET/mongodb/\$TIMESTAMP/algblogs.gz"
 
-# Dump from the running mongo container
-docker exec \$(docker compose -f /opt/algblogs/docker-compose.yml ps -q mongo) \
+# Dump from the PRIMARY replica — output as gzipped archive
+docker exec \$(docker compose -f /opt/algblogs/docker-compose.yml ps -q mongo-primary) \
   mongodump --db algblogs --archive --gzip > "\$BACKUP_FILE"
 
 aws s3 cp "\$BACKUP_FILE" "s3://\$BUCKET/mongodb/\$TIMESTAMP/algblogs.gz"
 rm -f "\$BACKUP_FILE"
 
-echo "[\$TIMESTAMP] Backup complete"
+echo "[\$TIMESTAMP] Backup complete: s3://\$BUCKET/mongodb/\$TIMESTAMP/algblogs.gz"
 BACKUP
 chmod +x /opt/algblogs/backup.sh
 
 # ─── Cron: daily backup at 02:00 UTC ─────────────────────────────────────────
 echo "0 2 * * * root /opt/algblogs/backup.sh >> /var/log/algblogs-backup.log 2>&1" \
   > /etc/cron.d/algblogs-backup
+
+# ─── restore.sh — pull a backup from S3 and restore DB ───────────────────────
+cat > /opt/algblogs/restore.sh <<'SH'
+#!/bin/bash
+# Usage: /opt/algblogs/restore.sh <env> <s3-key>
+# Example: /opt/algblogs/restore.sh staging mongodb/20260601_020000/algblogs.gz
+set -euo pipefail
+
+ENV=${1:-staging}
+S3_KEY=$2
+if [ -z "$S3_KEY" ]; then
+  echo "Usage: restore.sh <env> <s3-key>"
+  exit 1
+fi
+
+REGION=$(curl -s http://169.254.169.254/latest/meta-data/placement/region)
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+BUCKET="algblogs-backups-prod"    # always restore from prod backup
+LOCAL=/tmp/restore_$(date +%s).gz
+
+echo "[$(date)] Downloading s3://$BUCKET/$S3_KEY ..."
+aws s3 cp "s3://$BUCKET/$S3_KEY" "$LOCAL" --region "$REGION"
+
+echo "[$(date)] Restoring into mongo-primary (drop + restore)..."
+docker exec -i $(docker compose -f /opt/algblogs/docker-compose.yml ps -q mongo-primary) \
+  mongorestore --archive --gzip --drop --nsInclude="algblogs.*" < "$LOCAL"
+
+rm -f "$LOCAL"
+echo "[$(date)] Restore complete for env=$ENV"
+SH
+chmod +x /opt/algblogs/restore.sh
 
 # ─── First boot deploy (images may not exist yet; CI will call deploy.sh) ─────
 set +e
