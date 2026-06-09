@@ -100,7 +100,7 @@ Copy the Role ARN and add it as `AWS_ROLE_ARN` in GitHub Secrets.
 ```bash
 cd infrastructure/terraform_app
 terraform init
-terraform plan -var="jwt_secret=CHANGEME" -var="admin_email=admin@admin.com" -var="admin_password=CHANGEME"
+terraform plan -var="jwt_secret=" -var="admin_email=admin@admin.com" -var="admin_password="
 terraform apply
 ```
 
@@ -123,8 +123,7 @@ terraform apply
 
 ```bash
 # SSH into the deployer EC2
-ssh -i ~/.ssh/algblogs.pem ec2-user@<deployer-ip>
-# (get deployer IP: terraform output deployer_public_ip)
+ssh -i ~/.ssh/algblogs.pem ec2-user@18.199.32.158
 
 # Enter the project
 cd ~/projects/AlgBlogs
@@ -138,7 +137,25 @@ git pull
 # Deploy to production (will prompt for confirmation implicitly via workflow)
 ./infrastructure/scripts/deploy.sh prod
 ```
+terraform_app $ ssh -i ~/.ssh/algblogs.pem ec2-user@18.199.32.158
+The authenticity of host '18.199.32.158 (18.199.32.158)' can't be established.
+ED25519 key fingerprint is SHA256:eyzQ5UEtX3G8m1PITt+OSojczfJI6ZFzqCpRarrE57o.
+This key is not known by any other names
+Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
+Warning: Permanently added '18.199.32.158' (ED25519) to the list of known hosts.
+   ,     #_
+   ~\_  ####_
+  ~~  \_#####\
+  ~~     \###|
+  ~~       \#/ ___   Amazon Linux 2023 (ECS Optimized)
+   ~~       V~' '->
+    ~~~         /
+      ~~._.   _/
+         _/ _/
+       _/m/'
 
+For documentation, visit http://aws.amazon.com/documentation/ecs
+[ec2-user@ip-172-31-10-15 ~]$ 
 ---
 
 ## Rollback

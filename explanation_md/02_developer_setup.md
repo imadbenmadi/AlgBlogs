@@ -5,7 +5,7 @@
 1. **VS Code** — https://code.visualstudio.com/
 2. **Docker Desktop** — https://www.docker.com/products/docker-desktop/
 3. **VS Code extension**: "Dev Containers" (`ms-vscode-remote.remote-containers`)
-4. **Git** (already have it)
+4. **Git** 
 
 That's it. No WSL setup. No Node or Python on your machine. No MongoDB install.
 
@@ -25,6 +25,9 @@ code .
 VS Code will detect `.devcontainer/` and show a notification:
 
 > **"Folder contains a Dev Container configuration. Reopen in Container?"**
+or cntr + shift + p and type `reopen in container`
+
+![alt text](image.png)
 
 Click **"Reopen in Container"**. Docker Desktop builds the Ubuntu container with Node.js 20, Python 3.11, nginx, MongoDB tools, and AWS CLI.
 

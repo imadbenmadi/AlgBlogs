@@ -1,7 +1,7 @@
 
 
 cache
-
+aws.md
 # .gitignore for AlgBlogs Intelligence Platform
 # NOTE: *.md is NOT ignored — documentation is intentionally tracked
 smoke_test.ps1
