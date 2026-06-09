@@ -319,9 +319,9 @@ export default function PostDetailPage({
             dir: 1 | -1;
         }) => {
             if (dir === 1) {
-                await engagementApi.upvoteComment(params.postId, commentId);
+                await engagementApi.commentUpvote(commentId);
             } else {
-                await engagementApi.downvoteComment(params.postId, commentId);
+                await engagementApi.commentDownvote(commentId);
             }
             return { commentId, dir };
         },
