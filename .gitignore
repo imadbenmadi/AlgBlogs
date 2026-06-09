@@ -119,7 +119,7 @@ data/
 
 # Node modules (if dashboard added)
 node_modules/
-package-lock.json
+# package-lock.json
 yarn.lock
 
 # Build artifacts
