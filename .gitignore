@@ -1,7 +1,7 @@
 
 
 cache
-
+aws.md
 # .gitignore for AlgBlogs Intelligence Platform
 # NOTE: *.md is NOT ignored — documentation is intentionally tracked
 smoke_test.ps1
@@ -30,7 +30,7 @@ wheels/
 .installed.cfg
 *.egg
 MANIFEST
-local_seed
+# local_seed
 logs
 # Virtual environments
 venv/
@@ -119,7 +119,7 @@ data/
 
 # Node modules (if dashboard added)
 node_modules/
-package-lock.json
+# package-lock.json
 yarn.lock
 
 # Build artifacts

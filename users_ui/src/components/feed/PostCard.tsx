@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import Link from "next/link";
-import { formatDistanceToNow } from "date-fns";
+import Link from 'next/link';
+import { formatDistanceToNow } from 'date-fns';
 import {
     Heart,
     ThumbsDown,
@@ -13,17 +13,17 @@ import {
     TrendingUp,
     Bookmark,
     Star,
-} from "lucide-react";
-import { FeedPost } from "@/types";
-import { WILAYAS } from "@/types";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useInView } from "react-intersection-observer";
-import { engagementApi } from "@/lib/api";
-import { postsApi } from "@/lib/api";
-import { useQueryClient } from "@tanstack/react-query";
-import { updatePostMetricsEverywhere } from "@/lib/query-cache";
-import { htmlToPlainText } from "@/lib/text";
-import { trackEvent } from "@/lib/analytics";
+} from 'lucide-react';
+import { FeedPost } from '@/types';
+import { WILAYAS } from '@/types';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useInView } from 'react-intersection-observer';
+import { engagementApi } from '@/lib/api';
+import { postsApi } from '@/lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { updatePostMetricsEverywhere } from '@/lib/query-cache';
+import { htmlToPlainText } from '@/lib/text';
+import { trackEvent } from '@/lib/analytics';
 
 interface PostCardProps {
     post: FeedPost;
@@ -37,7 +37,7 @@ export function PostCard({
     post,
     onView,
     position,
-    surface = "feed",
+    surface = 'feed',
     trackingContext,
 }: PostCardProps) {
     const queryClient = useQueryClient();
@@ -52,7 +52,7 @@ export function PostCard({
         if (inView && !viewTracked.current) {
             onView(post.post_id);
             trackEvent({
-                event_name: "feed_item_impression",
+                event_name: 'feed_item_impression',
                 surface,
                 post_id: post.post_id,
                 topic_id: post.topic_id,
@@ -85,14 +85,14 @@ export function PostCard({
         trackingContext,
     ]);
 
-    const wilayaName = WILAYAS[post.wilaya_id] || "Unknown";
+    const wilayaName = WILAYAS[post.wilaya_id] || 'Unknown';
     const timeAgo = formatDistanceToNow(new Date(post.created_at), {
         addSuffix: true,
     });
 
     const isFeatured = useMemo(() => {
         return Array.isArray(post.reason_codes)
-            ? post.reason_codes.includes("featured:admin")
+            ? post.reason_codes.includes('featured:admin')
             : false;
     }, [post.reason_codes]);
 
@@ -112,8 +112,8 @@ export function PostCard({
     }, [localSaved, post.is_saved]);
 
     const requireAuthOrRedirect = (): boolean => {
-        if (typeof window === "undefined") return false;
-        const token = localStorage.getItem("auth_token");
+        if (typeof window === 'undefined') return false;
+        const token = localStorage.getItem('auth_token');
         if (token) return true;
         const next = window.location.pathname + window.location.search;
         window.location.href = `/login?next=${encodeURIComponent(next)}`;
@@ -131,7 +131,7 @@ export function PostCard({
                 upvotes: m.upvotes + 1,
             }));
         } catch (e: any) {
-            setActionError(e?.response?.data?.detail || "Failed to upvote");
+            setActionError(e?.response?.data?.detail || 'Failed to upvote');
         }
     };
 
@@ -139,14 +139,14 @@ export function PostCard({
         setActionError(null);
         if (!requireAuthOrRedirect()) return;
         const reason =
-            typeof window !== "undefined"
-                ? window.prompt("Report reason?", "Inappropriate")
-                : "Inappropriate";
+            typeof window !== 'undefined'
+                ? window.prompt('Report reason?', 'Inappropriate')
+                : 'Inappropriate';
         if (!reason) return;
         try {
             await engagementApi.report(post.post_id, reason);
         } catch (e: any) {
-            setActionError(e?.response?.data?.detail || "Failed to report");
+            setActionError(e?.response?.data?.detail || 'Failed to report');
         }
     };
 
@@ -159,7 +159,7 @@ export function PostCard({
             // This keeps detail pages / other lists consistent without a full reload.
             updatePostMetricsEverywhere(queryClient, post.post_id, (m) => m);
         } catch (e: any) {
-            setActionError(e?.response?.data?.detail || "Failed to downvote");
+            setActionError(e?.response?.data?.detail || 'Failed to downvote');
         }
     };
 
@@ -167,15 +167,13 @@ export function PostCard({
         const update = (old: any) => {
             if (!old) return old;
             if (Array.isArray(old)) {
-                return old.map((p) =>
-                    p?.post_id === postId ? { ...p, is_saved } : p
-                );
+                return old.map((p) => (p?.post_id === postId ? { ...p, is_saved } : p));
             }
-            if (typeof old === "object" && Array.isArray(old.items)) {
+            if (typeof old === 'object' && Array.isArray(old.items)) {
                 return {
                     ...old,
                     items: old.items.map((p: any) =>
-                        p?.post_id === postId ? { ...p, is_saved } : p
+                        p?.post_id === postId ? { ...p, is_saved } : p,
                     ),
                 };
             }
@@ -185,22 +183,12 @@ export function PostCard({
             return old;
         };
 
-        queryClient.setQueryData(["post", postId], (old: any) => update(old));
-        queryClient.setQueriesData({ queryKey: ["feed"] }, (old: any) =>
-            update(old)
-        );
-        queryClient.setQueriesData({ queryKey: ["explore"] }, (old: any) =>
-            update(old)
-        );
-        queryClient.setQueriesData({ queryKey: ["topic"] }, (old: any) =>
-            update(old)
-        );
-        queryClient.setQueriesData({ queryKey: ["my-posts"] }, (old: any) =>
-            update(old)
-        );
-        queryClient.setQueriesData({ queryKey: ["saved"] }, (old: any) =>
-            update(old)
-        );
+        queryClient.setQueryData(['post', postId], (old: any) => update(old));
+        queryClient.setQueriesData({ queryKey: ['feed'] }, (old: any) => update(old));
+        queryClient.setQueriesData({ queryKey: ['explore'] }, (old: any) => update(old));
+        queryClient.setQueriesData({ queryKey: ['topic'] }, (old: any) => update(old));
+        queryClient.setQueriesData({ queryKey: ['my-posts'] }, (old: any) => update(old));
+        queryClient.setQueriesData({ queryKey: ['saved'] }, (old: any) => update(old));
     };
 
     const onSaveClick = async () => {
@@ -219,9 +207,7 @@ export function PostCard({
             // revert
             setLocalSaved(!next);
             updateSavedEverywhere(post.post_id, !next);
-            setActionError(
-                e?.response?.data?.detail || "Failed to update save"
-            );
+            setActionError(e?.response?.data?.detail || 'Failed to update save');
         }
     };
 
@@ -236,13 +222,12 @@ export function PostCard({
                     <div className="flex items-center space-x-3">
                         <div className="w-10 h-10 bg-gradient-to-br from-primary-400 to-secondary-400 rounded-full flex items-center justify-center">
                             <span className="text-white font-semibold">
-                                {post.author?.username?.[0]?.toUpperCase() ||
-                                    "U"}
+                                {post.author?.username?.[0]?.toUpperCase() || 'U'}
                             </span>
                         </div>
                         <div>
                             <p className="font-semibold text-gray-900 dark:text-white">
-                                {post.author?.username || "Anonymous"}
+                                {post.author?.username || 'Anonymous'}
                             </p>
                             <div className="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
                                 <MapPin className="w-3 h-3" />
@@ -273,7 +258,7 @@ export function PostCard({
                     href={`/posts/${encodeURIComponent(post.post_id)}`}
                     onClick={() => {
                         trackEvent({
-                            event_name: "feed_item_click",
+                            event_name: 'feed_item_click',
                             surface,
                             post_id: post.post_id,
                             topic_id: post.topic_id,
@@ -296,12 +281,11 @@ export function PostCard({
                     <div className="relative mb-4">
                         <p
                             className={`text-gray-600 dark:text-gray-300 line-clamp-3 ${
-                                post.should_blur && !revealSensitive
-                                    ? "blur-sm select-none"
-                                    : ""
+                                post.should_blur && !revealSensitive ? 'blur-sm select-none' : ''
                             }`}
                         >
-                            {htmlToPlainText(post.body, 280)}
+                            {/* {htmlToPlainText(post.body, 280)} */}
+                            {htmlToPlainText(post.body)}
                         </p>
 
                         {post.should_blur && !revealSensitive ? (
@@ -355,22 +339,16 @@ export function PostCard({
                         </button>
 
                         <Link
-                            href={`/posts/${encodeURIComponent(
-                                post.post_id
-                            )}#comments`}
+                            href={`/posts/${encodeURIComponent(post.post_id)}#comments`}
                             className="flex items-center space-x-2 text-gray-500 dark:text-gray-400 hover:text-primary-500 transition"
                         >
                             <MessageCircle className="w-5 h-5" />
-                            <span className="text-sm">
-                                {post.metrics?.comments || 0}
-                            </span>
+                            <span className="text-sm">{post.metrics?.comments || 0}</span>
                         </Link>
 
                         <div className="flex items-center space-x-2 text-gray-500 dark:text-gray-400">
                             <Eye className="w-5 h-5" />
-                            <span className="text-sm">
-                                {post.metrics?.views || 0}
-                            </span>
+                            <span className="text-sm">{post.metrics?.views || 0}</span>
                         </div>
                     </div>
 
@@ -379,10 +357,10 @@ export function PostCard({
                             onClick={onSaveClick}
                             className={`transition ${
                                 displayedSaved
-                                    ? "text-primary-500"
-                                    : "text-gray-500 dark:text-gray-400 hover:text-primary-500"
+                                    ? 'text-primary-500'
+                                    : 'text-gray-500 dark:text-gray-400 hover:text-primary-500'
                             }`}
-                            title={displayedSaved ? "Unsave" : "Save"}
+                            title={displayedSaved ? 'Unsave' : 'Save'}
                         >
                             <Bookmark className="w-5 h-5" />
                         </button>
@@ -403,9 +381,7 @@ export function PostCard({
                 </div>
 
                 {actionError ? (
-                    <div className="mt-3 text-sm text-red-600 dark:text-red-300">
-                        {actionError}
-                    </div>
+                    <div className="mt-3 text-sm text-red-600 dark:text-red-300">{actionError}</div>
                 ) : null}
             </div>
         </article>

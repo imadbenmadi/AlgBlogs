@@ -1,11 +1,3 @@
-/**
- * Canonical analytics event tracker.
- *
- * Batches events and flushes them to POST /analytics/batch so every
- * component can call `trackEvent()` without worrying about rate-limiting
- * or network management.
- */
-
 import { apiClient } from "./api-client";
 
 export interface AnalyticsEventPayload {
@@ -40,7 +32,6 @@ function scheduleFlush(): void {
 async function flush(): Promise<void> {
     if (queue.length === 0) return;
     const batch = queue.splice(0, MAX_BATCH_SIZE);
-
     try {
         await apiClient.post("/analytics/batch", batch);
     } catch {
@@ -48,7 +39,6 @@ async function flush(): Promise<void> {
     }
 }
 
-// Flush remaining events when the user closes/navigates away
 if (typeof window !== "undefined") {
     window.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "hidden") {
@@ -58,15 +48,24 @@ if (typeof window !== "undefined") {
 }
 
 // ---------------------------------------------------------------------------
+// Session defaults
+// ---------------------------------------------------------------------------
+
+let sessionDefaults: Partial<AnalyticsEventPayload> = {};
+
+export function initExperiments(surface: string): void {
+    sessionDefaults = { surface };
+}
+
+// ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
 
 export function trackEvent(payload: AnalyticsEventPayload): void {
     if (typeof window === "undefined") return;
 
-    queue.push(payload);
+    queue.push({ ...sessionDefaults, ...payload });
 
-    // Flush immediately if the batch is full
     if (queue.length >= MAX_BATCH_SIZE) {
         if (flushTimer !== null) {
             clearTimeout(flushTimer);

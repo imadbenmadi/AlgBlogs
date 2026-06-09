@@ -11,7 +11,8 @@ RUN pip install --no-cache-dir -r /app/api/requirements.txt
 
 COPY api /app/api
 COPY schemas /app/schemas
-COPY local_seed /app/local_seed
+# COPY local_seed /app/local_seed
+RUN mkdir -p /app/local_seed
 
 WORKDIR /app/api
 EXPOSE 8000
