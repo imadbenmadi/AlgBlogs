@@ -1,447 +1,184 @@
-# AlgBlogs Intelligence Platform
+# AlgBlogs — Ops Reference
 
-Algerian community blogging platform — cloud-native with a full data engineering + DevOps stack.
+## Servers
 
-## Quick Start (Developers)
+| Server     | IP              | Purpose                          |
+| ---------- | --------------- | -------------------------------- |
+| Production | `3.70.93.229`   | Live app — `:latest` images      |
+| Staging    | `54.93.178.21`  | Test env — `:staging` images     |
+| Deployer   | `18.199.32.158` | SSH bastion — emergency ops only |
 
-**Requirements**: VS Code + Docker Desktop. Nothing else.
+**App URLs:**
 
-1. Clone this repo and open it in VS Code
-2. VS Code asks: **"Reopen in Container"** — click it
-3. Wait ~5 min for first-time build
-4. Open 3 terminals inside the container:
+- Users UI prod: `http://3.70.93.229:3000`
+- Admin dashboard prod: `http://3.70.93.229:3001`
+- API health prod: `http://3.70.93.229:8000/health`
+- Users UI staging: `http://54.93.178.21:3000`
+- Admin dashboard staging: `http://54.93.178.21:3001`
 
-```bash
-devBackend    # FastAPI → http://localhost:8000
-devFrontend   # Users UI → http://localhost:4200
-devAdmin      # Admin UI → http://localhost:4201
-```
+**Admin credentials (prod & staging):**
 
-Full setup guide: [explanation_md/02_developer_setup.md](explanation_md/02_developer_setup.md)
-
----
-
-## Documentation
-
-| File                                                                                             | Description                                            |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| [explanation_md/01_architecture_and_overview.md](explanation_md/01_architecture_and_overview.md) | System architecture, AWS components, costs             |
-| [explanation_md/02_developer_setup.md](explanation_md/02_developer_setup.md)                     | Dev container setup, aliases, DB restore, git workflow |
-| [explanation_md/03_cicd_and_deployment.md](explanation_md/03_cicd_and_deployment.md)             | CI/CD pipelines, Terraform, backup/restore, monitoring |
+- Email: `imadbenmadi@gmail.com`
+- Password: `ALGBLOGS_Imadimad05052004@`
 
 ---
 
-## Architecture Overview
-
-```
-Developer (Windows)
-  └── VS Code Dev Container (Ubuntu + Node + Python + nginx)
-        ├── devFrontend  → localhost:4200 (Next.js Users UI)
-        ├── devAdmin     → localhost:4201 (Next.js Admin Dashboard)
-        ├── devBackend   → localhost:8000 (FastAPI)
-        └── MongoDB      → localhost:27017
-
-GitHub (protected branches)
-  feature/* → PR → staging → PR → main
-                      │               │
-                      ▼               ▼
-                 Staging EC2     Prod EC2 (t3.small, eu-central-1)
-                                   └── MongoDB 3-node replica set
-                                   └── ECR images (:latest)
-                                   └── Daily S3 backups
-```
-
-## Data Architecture (Data Engineering Module)
-
-```
-RAW (Bronze)          STAGED (Silver)        CURATED (Gold)
-├── posts             ├── posts_clean        ├── topic_trends_daily
-├── comments          ├── comments_clean     ├── topic_emotion_daily
-├── engagement_events ├── engagement_clean   ├── feed_candidates_daily
-└── manual_events     └── manual_events_...  └── community_health_daily
-```
-
-### Technology Stack
-
-- **Cloud Provider**: AWS (S3, Glue, IAM)
-- **Processing**: Apache Spark on Databricks
-- **Table Format**: Apache Iceberg with Glue Catalog
-- **Orchestration**: Apache Airflow
-- **API**: FastAPI with PySpark backend
-- **ML/AI**: Transformers, PyTorch
-- **Data Quality**: Spark-based validator (Great Expectations suites are reference artifacts)
-- **IaC**: Terraform
-
-## Repository Structure
-
-```
-AlgBlogs/
-├── infrastructure/           # Infrastructure as Code
-│   ├── terraform/           # AWS resource provisioning
-│   ├── databricks/          # Databricks workspace config
-│   └── airflow/             # Airflow DAG definitions
-├── pipelines/               # Data processing pipelines
-│   ├── raw_to_staged/      # Cleaning and standardization
-│   ├── enrichment/         # ML enrichment (emotion, topics)
-│   ├── curated/            # Data product generation
-│   └── utils/              # Shared utilities
-├── schemas/                 # Data schemas
-│   ├── raw/                # Raw layer schemas
-│   ├── staged/             # Staged layer schemas
-│   └── curated/            # Curated layer schemas
-├── data_quality/           # Reference DQ suites (Great Expectations JSON)
-│   ├── expectations/       # DQ expectation suites
-│   └── README.md
-├── api/                    # REST API
-│   ├── main.py            # FastAPI application
-│   └── requirements.txt   # Python dependencies
-├── admin_dashboard/        # Admin dashboard (Next.js)
-└── docs/                   # Documentation
-    ├── architecture.md    # Architecture documentation
-    ├── runbook.md        # Operational runbook
-    ├── data_lineage.md   # Data lineage tracking
-    ├── security.md       # Security documentation
-    └── costs.md          # Cost analysis
-```
-
-## Quick Start
-
-### Prerequisites
-
-- AWS Account with appropriate permissions
-- Databricks workspace
-- Python 3.10+
-- Terraform 1.0+
-
-### Local Dev (API + Both UIs)
-
-run the FastAPI backend and both Next.js apps locally (without the full cloud stack):
-
-```powershell
-# From the repo root
-./run_all.ps1
-
-# Stop only the processes started by the launcher
-./stop_all.ps1
-
-# Optional: run a repeatable end-to-end smoke test
-./smoke_test.ps1
-```
-
-This repo uses a single env file at the repo root:
-
-- Copy `.env.example` → `.env`
-- `run_all.ps1` loads `.env` automatically for API + both UIs
-
-### 1. Infrastructure Setup
+## Daily Workflow
 
 ```bash
-# Navigate to terraform directory
-cd infrastructure/terraform
+# Deploy to staging (automatic on push)
+git add .
+git commit -m "your message"
+git push origin staging
+# → GitHub Actions builds + deploys automatically
 
-# IMPORTANT: terraform init uses an S3 backend and requires AWS credentials.
-# On Windows, `.env` files are not auto-loaded into your shell.
-# Either run `aws configure` (recommended) OR in PowerShell load your .env into env vars:
-#   ./scripts/load_env.ps1 -Path .env
+# Deploy to production
+# Go to GitHub → Pull requests → New pull request
+# base: main ← compare: staging → Create → Merge
+# → GitHub Actions deploys to prod automatically
+```
 
-# Initialize Terraform
+---
+
+## SSH Access (WSL only)
+
+The `.pem` key lives in WSL at `~/.ssh/algblogs.pem`. If it gets deleted, recreate it:
+
+```bash
+mkdir -p ~/.ssh
+cat > ~/.ssh/algblogs.pem << 'EOF'
+-----BEGIN RSA PRIVATE KEY-----
+MIIEpAIBAAKCAQEAwkj1fdJwb7ymNHGcM4isH9iT7tqoXYme0Y7DCRvmkkJmrsqu
+gy9zWZupwsLIt+m/qOvaCDM5INC+Dq9udaDJS6C1/1a9/l6UtanbkguP1o2kjk5R
+AIajw6SDLw3BjA7ye1vTeNwlcWkQbpX9fXZkE61NImgIGIru0mc988zTLekMNeJP
+lGQ7lDAnSaoiX4WefCdi7d2p2b1m6VFOd9EOm2upPa0g9WaHVXopNarpSC25wPZk
+D9jsE0ozk0c4iaxwzXxcVUEN/0vgclM42kQp0hGzOObqLqX9ajK4Zc4SiB7HSIiE
+86eQGTSVN3/Phto2xhWT7r1igS2/bja1/GNxhQIDAQABAoIBAFkeem2C0EyQ7nR0
+AMCq2rmo8QLJjh2J+S4LHG/bOoKwrsVS94X5iCH8g3xxOP0T3fSwa00DohrpZaT6
+1+JhJLTqPVGpCnHaFMDX734oi4xRYMBeME3bdNdTaVF2L+f9G0F2t6Ri51IEbaMs
+biDU48ca4Zz8t2n6oN4muYZR2DTgOwu0K7SF7sIFgmTAEfWWHDSA3USa2saDC9NJ
+sPu9PD0s+lGRgf15YKelix0uf+/hYUR1/rX7mb2rV9xj9DsmLnob2U81imv5ERLZ
+XhFmutGZ0h7RXLV/ir5BLW4cig6gA3pDDCvxQYsns1asrthwn83lAIZqEYAQUzCn
+0FamcSkCgYEA6P0Wn3pPJ8GqxjmYAU5m/XcgwozY56kE8OVD3E+qAODnB8fmw0a7
+pJwNUSRnzqK7MnAv+LQVlYCAnRmfy8TGtvkEEBMg7dXT+OkikXbqGmpPUiLB4DdM
+eIv43Lz/60oG8hWbZvzl6cUrYuH0Rjbot2MWEndpJQTmrDd/YQq+jT8CgYEA1XlI
+kVHy2a1j3+2PpSG95FtZaxvrvp59aPeFf5l6Y4eVaTet+wtxfQ4EzzAXpbR5ljyH
+68JF1eyEW99ISCRfTLlRqI9SZ9oA/7RK/mUzkTMGQIRTXlmNDd71g3FEE+bkMUkl
+2F1o9Ecdj+KDrANKCsjsrrCMu/of6LY9PeV6HDsCgYEA4xHGeqc5fgXB6m83Ng6z
+UVRJGVMsEpsntZ+8A3ugtDp875hjzu2g800jrXFNupXe28l692iLoKkcr//JPU8K
+XElVLFV4QlOjw3NzvVGn1xbFN8eoLF24qcPBR2DsCuSa4FUun7DaYntHTZfp+oSJ
+SjHH0TePwgSEzFNKUcmm7QECgYEAzbYsWe1wapeN8RIKJIUZal8lEfQ7/trX2zj7
+KnUJ3bOgJV6Eh7EFUg8aT1X207XQnRgDmwsBJR7ghW/rRanXNCY5LIfAT1djMwXY
+ZsG7KabT1YQumnMNXFqImHujsNIFAAGPOKr7IrsNH8SWQkKBLVdlzQlQ9SwZZ7WF
+2omyXFUCgYB7gWCrWrkzru4IIhcgw83u7Q1gx5XuF1VbCNqmL/YG22NIYbXG91D7
+TnsOZd9RZBJCgPRAamZV+9nlmvdmmUMAwiWeXnL+58V5SwcNphsG6ztyCRy3BJkK
+GPNTMWrIsUMV6qxiPi9tpf04i1VnOz9JEkBx+Ej6sT0C+9mpXihUuQ==
+-----END RSA PRIVATE KEY-----
+EOF
+chmod 600 ~/.ssh/algblogs.pem
+```
+
+```bash
+# SSH into deployer (emergency only)
+ssh -i ~/.ssh/algblogs.pem ec2-user@18.199.32.158
+
+# Prod and staging have no SSH — use SSM instead
+# AWS Console → Systems Manager → Session Manager → Start session
+# Or:
+aws ssm start-session --target i-07128bf2eb003eeda --region eu-central-1  # prod
+aws ssm start-session --target i-03b2f7b394b168f92 --region eu-central-1  # staging
+```
+
+---
+
+## Emergency Manual Deploy (via SSM)
+
+If GitHub Actions is broken, connect to the EC2 via SSM and run:
+
+```bash
+cd /opt/algblogs
+sudo docker compose pull
+sudo docker compose up -d --remove-orphans
+sudo docker image prune -f
+```
+
+Check container status:
+
+```bash
+sudo docker compose ps
+sudo docker logs algblogs-api-1 --tail 50
+```
+
+---
+
+## Rollback
+
+```bash
+# Via SSM on prod EC2
+sudo /opt/algblogs/rollback.sh <git-sha>
+# Example: sudo /opt/algblogs/rollback.sh abc1234
+```
+
+Every deploy pushes both `:latest` and `:<git-sha>` to ECR, so any previous version is available.
+
+---
+
+## Terraform (re-provision from scratch)
+
+```bash
+# In AWS CloudShell (eu-central-1) or with AWS CLI configured
+cd AlgBlogs/infrastructure/terraform_app
 terraform init
-
-# Plan infrastructure
-terraform plan -var="environment=prod"
-
-# Apply infrastructure
-terraform apply -var="environment=prod"
+terraform apply \
+  -var="jwt_secret=$(openssl rand -hex 32)" \
+  -var="admin_email=imadbenmadi@gmail.com" \
+  -var="admin_password=ALGBLOGS_Imadimad05052004@" \
+  -auto-approve
 ```
 
-### 2. Databricks Configuration
+Outputs after apply:
 
-```bash
-# Upload initialization script
-aws s3 cp infrastructure/databricks/init_cluster.sh \
-  s3://algblogs-lakehouse-prod/scripts/init_cluster.sh
+- `app_public_ip` = prod EC2 IP
+- `staging_public_ip` = staging EC2 IP
+- `deployer_public_ip` = deployer EC2 IP
 
+---
 
-windows : aws s3 cp .\infrastructure\databricks\init_cluster.sh s3://algblogs-lakehouse-prod/scripts/init_cluster.sh
+## AWS Account
 
+- Account ID: `836763845679`
+- Region: `eu-central-1` (Frankfurt)
+- IAM role for GitHub Actions: `arn:aws:iam::836763845679:role/algblogs-github-actions-role`
+- Terraform state bucket: `algblogs-terraform-state`
+- Backup bucket: `algblogs-backups-prod`
 
-# Create Databricks secrets
-# Configure Databricks CLI authentication (Databricks CLI v0.2+)
-# Requires: DATABRICKS_HOST (workspace URL) and a Personal Access Token (PAT)
-databricks auth login --host https://dbc-1756db7f-01ac.cloud.databricks.com
-# Create a secrets scope
-databricks secrets create-scope algblogs-prod
+---
 
-# Store AWS credentials (avoid pasting secrets in terminals you don't trust)
-databricks secrets put-secret algblogs-prod aws_access_key
-databricks secrets put-secret algblogs-prod aws_secret_key
-```
+## GitHub Secrets
 
-### 3. Airflow Setup
+| Secret            | Value                                                         |
+| ----------------- | ------------------------------------------------------------- |
+| `AWS_ROLE_ARN`    | `arn:aws:iam::836763845679:role/algblogs-github-actions-role` |
+| `JWT_SECRET`      | (set — 64 char random hex)                                    |
+| `ADMIN_EMAIL`     | `imadbenmadi@gmail.com`                                       |
+| `ADMIN_PASSWORD`  | `ALGBLOGS_Imadimad05052004@`                                  |
+| `PROD_API_URL`    | `http://3.70.93.229:8000`                                     |
+| `STAGING_API_URL` | `http://54.93.178.21:8000`                                    |
 
-```bash
-# Recommended on Windows: run Airflow via Docker Compose
-cd infrastructure/airflow
+---
 
-# Initialize database + create admin user (admin/admin)
-docker compose -f docker-compose.yaml up airflow-init
-
-# Start scheduler + webserver
-docker compose -f docker-compose.yaml up
-
-# Airflow UI: http://localhost:8080
+## CloudWatch Dashboard
 
 ```
-
-### 4. Run Pipelines
-
-```bash
-# Trigger daily pipeline (when running Airflow via Docker Compose)
-cd infrastructure/airflow
-docker compose -f docker-compose.yaml exec airflow-webserver airflow dags trigger algblogs_daily_batch_pipeline
-
-# Or via API
-curl -X POST "http://localhost:8080/api/v1/dags/algblogs_daily_batch_pipeline/dagRuns"
+https://eu-central-1.console.aws.amazon.com/cloudwatch/home?region=eu-central-1#dashboards:name=algblogs-overview
 ```
 
-### 5. Start API
+---
 
-```bash
-# Install dependencies (use a virtualenv to avoid conflicts with Airflow/other global packages)
-cd api
-python -m venv .venv
+## ECR Repositories
 
-# Windows PowerShell
-.\.venv\Scripts\Activate.ps1
-
-pip install -r requirements.txt
-
-# Start API server
-uvicorn main:app --host 0.0.0.0 --port 8000
 ```
-
-## Data Pipeline Flow
-
-### Daily Batch Pipeline (Runs every 10 minutes by default)
-
-The default schedule is configured in the Airflow DAG as `*/10 * * * *`.
-If you want a true daily run (e.g. 2 AM), change `schedule_interval` in the DAG.
-
-1. **Raw to Staged** (30 min)
-    - Schema enforcement
-    - Deduplication
-    - Timestamp normalization
-    - Wilaya enrichment
-
-2. **Enrichment** (45 min)
-    - Emotion classification (ML)
-    - Topic normalization
-
-3. **Curated Products** (30 min, parallel)
-    - Trend intelligence
-    - Emotion analytics
-    - Content moderation
-    - Community health KPIs
-
-4. **Feed Generation** (15 min)
-    - Multi-factor scoring
-    - Segment-based ranking
-
-5. **Data Quality** (15 min)
-    - Data quality checks (custom validator; GE suites live in `data_quality/expectations`)
-    - DQ report generation
-
-6. **Metadata Recording** (5 min)
-    - Pipeline metrics
-    - Lineage tracking
-
-## API Endpoints
-
-### User Endpoints
-
-- `GET /feed?user_id={id}` - Personalized feed
-- `GET /trends?wilaya_id={id}` - Trending topics
-
-### Admin Endpoints
-
-- `GET /admin/pipelines/runs` - Pipeline execution history
-- `POST /admin/pipelines/run` - Trigger pipeline
-- `POST /admin/events` - Create manual event
-- `GET /admin/moderation/queue` - Moderation queue
-
-**API Documentation**: http://localhost:8000/docs
-
-## Data Quality
-
-Data quality checks run automatically as part of the pipeline:
-
-- **Staged Layer**:
-    - Null checks
-    - Wilaya ID validation (1-58)
-    - Duplicate detection
-    - Event type validation
-
-- **Curated Layer**:
-    - Trend score ranges
-    - Completeness checks
-    - Referential integrity
-
-Failed checks generate reports in `s3://algblogs-lakehouse-prod/dq-reports/`
-
-## Monitoring
-
-### Key Metrics
-
-- Pipeline success rate
-- Data quality pass rate
-- Processing duration
-- API latency
-- Data volume
-
-### Dashboards
-
-- Airflow UI: http://localhost:8080
-- Databricks Jobs: https://<workspace>.databricks.com/jobs
-- API Docs: http://localhost:8000/docs
-
-## Cost Analysis
-
-### Current Scale (10K posts/day)
-
-- **Monthly Cost**: $565/month (optimized)
-- **Annual Cost**: $6,780/year
-
-### Projected Scale (100K posts/day)
-
-- **Monthly Cost**: $3,100/month
-- **Annual Cost**: $37,200/year
-
-See [docs/costs.md](docs/costs.md) for detailed analysis.
-
-## Security
-
-- **Encryption**: AES-256 at rest, TLS 1.2+ in transit
-- **Access Control**: IAM role-based access
-- **Secrets**: AWS Secrets Manager + Databricks Secrets
-- **Auditing**: Comprehensive audit logging
-- **Compliance**: GDPR-ready data handling
-
-See [docs/security.md](docs/security.md) for details.
-
-## Documentation
-
-- [Architecture](docs/architecture.md) - System architecture and design
-- [Operational Runbook](docs/runbook.md) - Day-to-day operations
-- [Data Lineage](docs/data_lineage.md) - Data flow and transformations
-- [Security](docs/security.md) - Security controls and compliance
-- [Cost Analysis](docs/costs.md) - Cost breakdown and optimization
-
-## Development
-
-### Local Development
-
-```bash
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate
-
-# Install dependencies
-pip install -r api/requirements.txt
-pip install pyspark
-
-# Run tests (when available)
-pytest tests/
+836763845679.dkr.ecr.eu-central-1.amazonaws.com/algblogs-api-prod
+836763845679.dkr.ecr.eu-central-1.amazonaws.com/algblogs-users-ui-prod
+836763845679.dkr.ecr.eu-central-1.amazonaws.com/algblogs-admin-dashboard-prod
 ```
-
-### Code Style
-
-- Python: PEP 8
-- SQL: Standard SQL formatting
-- Documentation: Markdown
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## Troubleshooting
-
-### Common Issues
-
-**Pipeline Failure:**
-
-```bash
-# View logs
-airflow tasks logs algblogs_daily_batch_pipeline <task_id> <date>
-
-# Retry failed task
-airflow tasks clear algblogs_daily_batch_pipeline -t <task_id> -s <date> -e <date>
-```
-
-**Data Quality Failure:**
-
-```bash
-# Download DQ report
-aws s3 cp s3://algblogs-lakehouse-prod/dq-reports/<table>/<date>/ ./dq-report/ --recursive
-```
-
-**API Issues:**
-
-```bash
-# Check API health
-curl http://localhost:8000/
-
-# View logs
-docker logs algblogs-api
-```
-
-See [docs/runbook.md](docs/runbook.md) for detailed troubleshooting.
-
-## Roadmap
-
-### Phase 1 (Q1 2024)
-
-- [x] Infrastructure setup
-- [x] Core pipelines
-- [x] Data quality framework
-- [x] Basic API
-
-### Phase 2 (Q2 2024)
-
-- [x] Admin dashboard
-- [ ] Real-time streaming
-- [ ] Advanced ML models
-- [ ] Mobile API
-
-### Phase 3 (Q3 2024)
-
-- [ ] Multi-region deployment
-- [ ] GraphQL API
-- [ ] Advanced analytics
-- [ ] Data marketplace
-
-### Phase 4 (Q4 2024)
-
-- [ ] Data mesh architecture
-- [ ] Self-service platform
-- [ ] Advanced AI features
-- [ ] Global expansion
-
-## License
-
-Copyright © 2024 AlgBlogs. All rights reserved.
-
-## Support
-
-- **Email**: data-platform@algblogs.com
-- **Slack**: #data-engineering
-- **Documentation**: https://docs.algblogs.com
-
-## Acknowledgments
-
-- Apache Spark and Iceberg communities
-- Databricks for platform support
-- Algeria tech community
