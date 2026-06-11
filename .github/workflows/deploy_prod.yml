@@ -1,9 +1,5 @@
 name: Deploy to Production
 
-# Triggers when a PR is merged into main (from staging only — enforced by branch protection).
-# Builds Docker images tagged :latest + :<git-sha>, pushes to ECR,
-# then tells the prod EC2 to pull and restart via SSM.
-# Infrastructure changes (Terraform) are in a SEPARATE manual workflow.
 on:
     push:
         branches: ['main']
@@ -15,31 +11,28 @@ permissions:
 
 concurrency:
     group: deploy-prod
-    cancel-in-progress: false # never cancel a prod deploy — let it finish
+    cancel-in-progress: false
 
 jobs:
     deploy-prod:
         name: Build → Push → Deploy (prod)
         runs-on: ubuntu-latest
-        environment: production # requires manual approval in GitHub UI
+        environment: production
         env:
             AWS_REGION: eu-central-1
             TF_IN_AUTOMATION: 'true'
             TF_INPUT: 'false'
 
         steps:
-            # ── 1. Checkout ────────────────────────────────────────────────────
             - name: Checkout
               uses: actions/checkout@v4
 
-            # ── 2. AWS OIDC auth ───────────────────────────────────────────────
             - name: Configure AWS credentials (OIDC)
               uses: aws-actions/configure-aws-credentials@v4
               with:
                   role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
                   aws-region: ${{ env.AWS_REGION }}
 
-            # ── 3. Read ECR + EC2 IDs from Terraform ──────────────────────────
             - name: Set up Terraform
               uses: hashicorp/setup-terraform@v3
               with:
@@ -59,11 +52,9 @@ jobs:
                   echo "ui_repo=$(terraform output -raw users_ui_ecr_repo)"                 >> $GITHUB_OUTPUT
                   echo "admin_repo=$(terraform output -raw admin_dashboard_ecr_repo)"       >> $GITHUB_OUTPUT
 
-            # ── 4. Login to ECR ────────────────────────────────────────────────
             - name: Login to Amazon ECR
               uses: aws-actions/amazon-ecr-login@v2
 
-            # ── 5. Build and push all images ───────────────────────────────────
             - name: Build & push API
               env:
                   REPO: ${{ steps.tf.outputs.api_repo }}
@@ -95,22 +86,19 @@ jobs:
                   docker push $REPO:latest
                   docker push $REPO:$SHA
 
-            # ── 6. Deploy to prod EC2 via SSM ──────────────────────────────────
             - name: Deploy to prod EC2
               run: |
                   COMMAND_ID=$(aws ssm send-command \
                     --region $AWS_REGION \
                     --instance-ids ${{ steps.tf.outputs.instance_id }} \
                     --document-name "AWS-RunShellScript" \
-                    --parameters '{"commands":["/opt/algblogs/deploy.sh prod"]}' \
+                    --parameters '{"commands":["sudo bash -c \"cd /opt/algblogs && docker compose pull && docker compose up -d --remove-orphans && docker image prune -f && echo DEPLOY_OK\""]}' \
                     --comment "Prod deploy ${{ github.sha }}" \
                     --output text \
                     --query 'Command.CommandId')
 
                   echo "SSM Command ID: $COMMAND_ID"
-                  echo "command_id=$COMMAND_ID" >> $GITHUB_OUTPUT
 
-                  # Wait for command to complete (max 5 min)
                   for i in $(seq 1 30); do
                     STATUS=$(aws ssm get-command-invocation \
                       --command-id "$COMMAND_ID" \
@@ -128,7 +116,6 @@ jobs:
                   done
                   echo "Deploy status check timed out — check SSM console"
 
-            # ── 7. Smoke test prod ─────────────────────────────────────────────
             - name: Smoke test
               run: |
                   PROD_IP=$(terraform -chdir=infrastructure/terraform_app output -raw app_public_ip)
